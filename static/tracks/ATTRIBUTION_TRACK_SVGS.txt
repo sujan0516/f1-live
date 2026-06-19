@@ -1,0 +1,32 @@
+Track SVG sources
+=================
+
+Most files are downloaded from Wikimedia Commons using Special:Redirect/file.
+Check each file page for its exact license. Many CourseLayout files are CC BY-SA 4.0 or CC BY-SA 3.0.
+Do not remove attribution if you redistribute modified files.
+
+AUS.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Australia.svg
+CHN.svg = https://commons.wikimedia.org/wiki/File:Shanghai_International_Racing_Circuit_track_map.svg
+JPN.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Japan.svg
+MIA.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Miami.svg
+CAN.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Canada.svg
+MON.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Monaco.svg
+BCN.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Spain.svg
+AUT.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Austria.svg
+GBR.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Britain.svg
+BEL.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Belgium.svg
+HUN.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Hungary.svg
+NED.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Netherlands.svg
+ITA.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Italy.svg
+MAD.svg = https://commons.wikimedia.org/wiki/File:Madring_(2026).svg
+AZE.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Azerbaijan.svg
+SGP.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Singapore.svg
+USA.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_United_States.svg
+MEX.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Mexico.svg
+BRA.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Brazil.svg
+LVS.svg = https://commons.wikimedia.org/wiki/File:2023_Las_Vegas_street_circuit.svg
+QAT.svg = https://commons.wikimedia.org/wiki/File:2023_F1_CourseLayout_Qatar.svg
+ABU.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Abu_Dhabi.svg
+BAH.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Bahrain.svg
+JED.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Saudi_Arabia.svg
+IMO.svg = https://commons.wikimedia.org/wiki/File:2022_F1_CourseLayout_Imola.svg

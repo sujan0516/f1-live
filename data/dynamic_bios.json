@@ -1,0 +1,547 @@
+{
+  "lastProcessedSessionKey": 11291,
+  "lastUpdated": 1780528023.912533,
+  "drivers": {
+    "Lando NORRIS": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912349,
+      "summary": "After Montréal Race, Lando NORRIS finished P18. Best available lap came on lap 36. Best available lap time: 1:15.845.",
+      "position": 18,
+      "positionLabel": "P18",
+      "team": "McLaren",
+      "lapNumber": 36,
+      "lapDuration": 75.845,
+      "lapTime": "1:15.845"
+    },
+    "Max VERSTAPPEN": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912367,
+      "summary": "After Montréal Race, Max VERSTAPPEN finished P3. Best available lap came on lap 68. Best available lap time: 1:14.398. This was a podium finish.",
+      "position": 3,
+      "positionLabel": "P3",
+      "team": "Red Bull",
+      "lapNumber": 68,
+      "lapDuration": 74.398,
+      "lapTime": "1:14.398"
+    },
+    "Gabriel BORTOLETO": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912375,
+      "summary": "After Montréal Race, Gabriel BORTOLETO finished P13. Best available lap came on lap 50. Best available lap time: 1:16.221.",
+      "position": 13,
+      "positionLabel": "P13",
+      "team": "Audi",
+      "lapNumber": 50,
+      "lapDuration": 76.221,
+      "lapTime": "1:16.221"
+    },
+    "Isack HADJAR": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912381,
+      "summary": "After Montréal Race, Isack HADJAR finished P5. Best available lap came on lap 67. Best available lap time: 1:14.578. This result scored championship points.",
+      "position": 5,
+      "positionLabel": "P5",
+      "team": "Red Bull",
+      "lapNumber": 67,
+      "lapDuration": 74.578,
+      "lapTime": "1:14.578"
+    },
+    "Pierre GASLY": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912385,
+      "summary": "After Montréal Race, Pierre GASLY finished P8. Best available lap came on lap 67. Best available lap time: 1:15.390. This result scored championship points.",
+      "position": 8,
+      "positionLabel": "P8",
+      "team": "Alpine",
+      "lapNumber": 67,
+      "lapDuration": 75.39,
+      "lapTime": "1:15.390"
+    },
+    "Sergio PEREZ": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912389,
+      "summary": "After Montréal Race, Sergio PEREZ finished P17. Best available lap came on lap 37. Best available lap time: 1:16.915.",
+      "position": 17,
+      "positionLabel": "P17",
+      "team": "Cadillac",
+      "lapNumber": 37,
+      "lapDuration": 76.915,
+      "lapTime": "1:16.915"
+    },
+    "Kimi ANTONELLI": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912392,
+      "summary": "After Montréal Race, Kimi ANTONELLI finished P1. Best available lap came on lap 68. Best available lap time: 1:14.210. This was a race winning performance.",
+      "position": 1,
+      "positionLabel": "P1",
+      "team": "Mercedes",
+      "lapNumber": 68,
+      "lapDuration": 74.21,
+      "lapTime": "1:14.210"
+    },
+    "Fernando ALONSO": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912396,
+      "summary": "After Montréal Race, Fernando ALONSO finished P20. Best available lap came on lap 10. Best available lap time: 1:19.635.",
+      "position": 20,
+      "positionLabel": "P20",
+      "team": "Aston Martin",
+      "lapNumber": 10,
+      "lapDuration": 79.635,
+      "lapTime": "1:19.635"
+    },
+    "Charles LECLERC": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912399,
+      "summary": "After Montréal Race, Charles LECLERC finished P4. Best available lap came on lap 37. Best available lap time: 1:15.297. This result scored championship points.",
+      "position": 4,
+      "positionLabel": "P4",
+      "team": "Ferrari",
+      "lapNumber": 37,
+      "lapDuration": 75.297,
+      "lapTime": "1:15.297"
+    },
+    "Lance STROLL": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912402,
+      "summary": "After Montréal Race, Lance STROLL finished P15. Best available lap came on lap 39. Best available lap time: 1:18.721.",
+      "position": 15,
+      "positionLabel": "P15",
+      "team": "Aston Martin",
+      "lapNumber": 39,
+      "lapDuration": 78.721,
+      "lapTime": "1:18.721"
+    },
+    "Alexander ALBON": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912406,
+      "summary": "After Montréal Race, Alexander ALBON finished P21. Best available lap came on lap 11. Best available lap time: 1:17.221.",
+      "position": 21,
+      "positionLabel": "P21",
+      "team": "Williams",
+      "lapNumber": 11,
+      "lapDuration": 77.221,
+      "lapTime": "1:17.221"
+    },
+    "Nico HULKENBERG": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912409,
+      "summary": "After Montréal Race, Nico HULKENBERG finished P12. Best available lap came on lap 57. Best available lap time: 1:16.275.",
+      "position": 12,
+      "positionLabel": "P12",
+      "team": "Audi",
+      "lapNumber": 57,
+      "lapDuration": 76.275,
+      "lapTime": "1:16.275"
+    },
+    "Liam LAWSON": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912413,
+      "summary": "After Montréal Race, Liam LAWSON finished P7. Best available lap came on lap 59. Best available lap time: 1:15.604. This result scored championship points.",
+      "position": 7,
+      "positionLabel": "P7",
+      "team": "Racing Bulls",
+      "lapNumber": 59,
+      "lapDuration": 75.604,
+      "lapTime": "1:15.604"
+    },
+    "Esteban OCON": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912416,
+      "summary": "After Montréal Race, Esteban OCON finished P14. Best available lap came on lap 64. Best available lap time: 1:16.577.",
+      "position": 14,
+      "positionLabel": "P14",
+      "team": "Haas",
+      "lapNumber": 64,
+      "lapDuration": 76.577,
+      "lapTime": "1:16.577"
+    },
+    "Arvid LINDBLAD": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912419,
+      "summary": "After Montréal Race, Arvid LINDBLAD finished P22.",
+      "position": 22,
+      "positionLabel": "P22",
+      "team": "Racing Bulls",
+      "lapNumber": null,
+      "lapDuration": null,
+      "lapTime": null
+    },
+    "Franco COLAPINTO": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9124238,
+      "summary": "After Montréal Race, Franco COLAPINTO finished P6. Best available lap came on lap 67. Best available lap time: 1:15.462. This result scored championship points.",
+      "position": 6,
+      "positionLabel": "P6",
+      "team": "Alpine",
+      "lapNumber": 67,
+      "lapDuration": 75.462,
+      "lapTime": "1:15.462"
+    },
+    "Lewis HAMILTON": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912427,
+      "summary": "After Montréal Race, Lewis HAMILTON finished P2. Best available lap came on lap 61. Best available lap time: 1:14.573. This was a podium finish.",
+      "position": 2,
+      "positionLabel": "P2",
+      "team": "Ferrari",
+      "lapNumber": 61,
+      "lapDuration": 74.573,
+      "lapTime": "1:14.573"
+    },
+    "Carlos SAINZ": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.91243,
+      "summary": "After Montréal Race, Carlos SAINZ finished P9. Best available lap came on lap 65. Best available lap time: 1:15.852. This result scored championship points.",
+      "position": 9,
+      "positionLabel": "P9",
+      "team": "Williams",
+      "lapNumber": 65,
+      "lapDuration": 75.852,
+      "lapTime": "1:15.852"
+    },
+    "George RUSSELL": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912433,
+      "summary": "After Montréal Race, George RUSSELL finished P19. Best available lap came on lap 16. Best available lap time: 1:15.477.",
+      "position": 19,
+      "positionLabel": "P19",
+      "team": "Mercedes",
+      "lapNumber": 16,
+      "lapDuration": 75.477,
+      "lapTime": "1:15.477"
+    },
+    "Valtteri BOTTAS": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912436,
+      "summary": "After Montréal Race, Valtteri BOTTAS finished P16. Best available lap came on lap 59. Best available lap time: 1:17.725.",
+      "position": 16,
+      "positionLabel": "P16",
+      "team": "Cadillac",
+      "lapNumber": 59,
+      "lapDuration": 77.725,
+      "lapTime": "1:17.725"
+    },
+    "Oscar PIASTRI": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9124532,
+      "summary": "After Montréal Race, Oscar PIASTRI finished P11. Best available lap came on lap 61. Best available lap time: 1:15.456.",
+      "position": 11,
+      "positionLabel": "P11",
+      "team": "McLaren",
+      "lapNumber": 61,
+      "lapDuration": 75.456,
+      "lapTime": "1:15.456"
+    },
+    "Oliver BEARMAN": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912459,
+      "summary": "After Montréal Race, Oliver BEARMAN finished P10. Best available lap came on lap 64. Best available lap time: 1:16.002. This result scored championship points.",
+      "position": 10,
+      "positionLabel": "P10",
+      "team": "Haas",
+      "lapNumber": 64,
+      "lapDuration": 76.002,
+      "lapTime": "1:16.002"
+    }
+  },
+  "teams": {
+    "McLaren": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9124851,
+      "summary": "After Montréal Race, McLaren's best finisher was classified P11. Average classified position: P14.5.",
+      "drivers": [
+        {
+          "name": "Lando NORRIS",
+          "position": 18,
+          "positionLabel": "P18",
+          "lapDuration": 75.845,
+          "lapTime": "1:15.845"
+        },
+        {
+          "name": "Oscar PIASTRI",
+          "position": 11,
+          "positionLabel": "P11",
+          "lapDuration": 75.456,
+          "lapTime": "1:15.456"
+        }
+      ]
+    },
+    "Red Bull": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9124942,
+      "summary": "After Montréal Race, Red Bull's best finisher was classified P3. Average classified position: P4.0.",
+      "drivers": [
+        {
+          "name": "Max VERSTAPPEN",
+          "position": 3,
+          "positionLabel": "P3",
+          "lapDuration": 74.398,
+          "lapTime": "1:14.398"
+        },
+        {
+          "name": "Isack HADJAR",
+          "position": 5,
+          "positionLabel": "P5",
+          "lapDuration": 74.578,
+          "lapTime": "1:14.578"
+        }
+      ]
+    },
+    "Audi": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912499,
+      "summary": "After Montréal Race, Audi's best finisher was classified P12. Average classified position: P12.5.",
+      "drivers": [
+        {
+          "name": "Gabriel BORTOLETO",
+          "position": 13,
+          "positionLabel": "P13",
+          "lapDuration": 76.221,
+          "lapTime": "1:16.221"
+        },
+        {
+          "name": "Nico HULKENBERG",
+          "position": 12,
+          "positionLabel": "P12",
+          "lapDuration": 76.275,
+          "lapTime": "1:16.275"
+        }
+      ]
+    },
+    "Alpine": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912503,
+      "summary": "After Montréal Race, Alpine's best finisher was classified P6. Average classified position: P7.0.",
+      "drivers": [
+        {
+          "name": "Pierre GASLY",
+          "position": 8,
+          "positionLabel": "P8",
+          "lapDuration": 75.39,
+          "lapTime": "1:15.390"
+        },
+        {
+          "name": "Franco COLAPINTO",
+          "position": 6,
+          "positionLabel": "P6",
+          "lapDuration": 75.462,
+          "lapTime": "1:15.462"
+        }
+      ]
+    },
+    "Cadillac": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9125068,
+      "summary": "After Montréal Race, Cadillac's best finisher was classified P16. Average classified position: P16.5.",
+      "drivers": [
+        {
+          "name": "Sergio PEREZ",
+          "position": 17,
+          "positionLabel": "P17",
+          "lapDuration": 76.915,
+          "lapTime": "1:16.915"
+        },
+        {
+          "name": "Valtteri BOTTAS",
+          "position": 16,
+          "positionLabel": "P16",
+          "lapDuration": 77.725,
+          "lapTime": "1:17.725"
+        }
+      ]
+    },
+    "Mercedes": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.91251,
+      "summary": "After Montréal Race, Mercedes's best finisher was classified P1. Average classified position: P10.0.",
+      "drivers": [
+        {
+          "name": "Kimi ANTONELLI",
+          "position": 1,
+          "positionLabel": "P1",
+          "lapDuration": 74.21,
+          "lapTime": "1:14.210"
+        },
+        {
+          "name": "George RUSSELL",
+          "position": 19,
+          "positionLabel": "P19",
+          "lapDuration": 75.477,
+          "lapTime": "1:15.477"
+        }
+      ]
+    },
+    "Aston Martin": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912514,
+      "summary": "After Montréal Race, Aston Martin's best finisher was classified P15. Average classified position: P17.5.",
+      "drivers": [
+        {
+          "name": "Fernando ALONSO",
+          "position": 20,
+          "positionLabel": "P20",
+          "lapDuration": 79.635,
+          "lapTime": "1:19.635"
+        },
+        {
+          "name": "Lance STROLL",
+          "position": 15,
+          "positionLabel": "P15",
+          "lapDuration": 78.721,
+          "lapTime": "1:18.721"
+        }
+      ]
+    },
+    "Ferrari": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912517,
+      "summary": "After Montréal Race, Ferrari's best finisher was classified P2. Average classified position: P3.0.",
+      "drivers": [
+        {
+          "name": "Charles LECLERC",
+          "position": 4,
+          "positionLabel": "P4",
+          "lapDuration": 75.297,
+          "lapTime": "1:15.297"
+        },
+        {
+          "name": "Lewis HAMILTON",
+          "position": 2,
+          "positionLabel": "P2",
+          "lapDuration": 74.573,
+          "lapTime": "1:14.573"
+        }
+      ]
+    },
+    "Williams": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.91252,
+      "summary": "After Montréal Race, Williams's best finisher was classified P9. Average classified position: P15.0.",
+      "drivers": [
+        {
+          "name": "Alexander ALBON",
+          "position": 21,
+          "positionLabel": "P21",
+          "lapDuration": 77.221,
+          "lapTime": "1:17.221"
+        },
+        {
+          "name": "Carlos SAINZ",
+          "position": 9,
+          "positionLabel": "P9",
+          "lapDuration": 75.852,
+          "lapTime": "1:15.852"
+        }
+      ]
+    },
+    "Racing Bulls": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.912523,
+      "summary": "After Montréal Race, Racing Bulls's best finisher was classified P7. Average classified position: P14.5.",
+      "drivers": [
+        {
+          "name": "Liam LAWSON",
+          "position": 7,
+          "positionLabel": "P7",
+          "lapDuration": 75.604,
+          "lapTime": "1:15.604"
+        },
+        {
+          "name": "Arvid LINDBLAD",
+          "position": 22,
+          "positionLabel": "P22",
+          "lapDuration": null,
+          "lapTime": null
+        }
+      ]
+    },
+    "Haas": {
+      "sessionKey": 11291,
+      "meeting": "Montréal",
+      "sessionName": "Race",
+      "updatedAt": 1780528023.9125261,
+      "summary": "After Montréal Race, Haas's best finisher was classified P10. Average classified position: P12.0.",
+      "drivers": [
+        {
+          "name": "Esteban OCON",
+          "position": 14,
+          "positionLabel": "P14",
+          "lapDuration": 76.577,
+          "lapTime": "1:16.577"
+        },
+        {
+          "name": "Oliver BEARMAN",
+          "position": 10,
+          "positionLabel": "P10",
+          "lapDuration": 76.002,
+          "lapTime": "1:16.002"
+        }
+      ]
+    }
+  }
+}

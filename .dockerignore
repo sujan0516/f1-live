@@ -1,0 +1,32 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.egg-info/
+
+# Logs (don't bake logs into the image)
+*.log
+livef1_stream.json
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Git
+.git/
+.gitignore
+
+# Tests (not needed at runtime)
+tests/
+test_*.py
+
+# Local scripts
+start_f1.sh
+tools/
