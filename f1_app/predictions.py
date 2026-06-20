@@ -208,7 +208,9 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     drivers = payload.get('drivers') or []
     constructors = payload.get('constructors') or []
     # Cap runs heavily to afford lap-by-lap physics
-    runs = max(1000, min(int(payload.get('runs') or 5000), 10000))
+    # Cap runs at 3000 for fast response on hosted free-tier servers.
+    # 3000 runs still yields statistically solid Monte Carlo results.
+    runs = max(500, min(int(payload.get('runs') or 3000), 3000))
     race_schedule = payload.get('raceSchedule') or []
     reliability = payload.get('reliability') or {}
     team_pace = payload.get('teamPace') or {}
