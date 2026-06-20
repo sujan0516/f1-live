@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: ham-f1-live
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: main
+    plan: free
+
+    # Render free tier: 512MB RAM, shared CPU, sleeps after 15min inactivity
+    envVars:
+      - key: LOCAL_TRANSCRIBE_MODEL
+        value: tiny.en
+      - key: F1_HEAVY_LIVE_REFRESH_SECONDS
+        value: "10"
+      - key: F1_HEAVY_FETCH_TTL
+        value: "10"
+      - key: F1_SPEED_REFRESH_SECONDS
+        value: "2"
+      - key: F1_LOCATION_REFRESH_SECONDS
+        value: "3"
+      - key: PORT
+        value: "8000"
+      # Optional: add your OpenAI key in Render dashboard under Environment
+      # - key: OPENAI_API_KEY
+      #   value: your_key_here

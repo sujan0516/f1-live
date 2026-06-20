@@ -1,38 +1,35 @@
-# fly.toml — Fly.io deployment config for F1 Dashboard
-# Replace "f1-dashboard-YOUR_NAME" with your chosen unique app name
+# fly.toml app configuration file generated for ham-f1-live on 2026-06-19T16:48:24-04:00
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
 
-app = "f1-dashboard-YOUR_NAME"
-primary_region = "iad"   # Washington DC — change to nearest: lhr (London), ams, sin, etc.
+app = 'ham-f1-live'
+primary_region = 'iad'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
+
+[env]
+  F1_HEAVY_FETCH_TTL = '10'
+  F1_HEAVY_LIVE_REFRESH_SECONDS = '10'
+  F1_LOCATION_REFRESH_SECONDS = '3'
+  F1_SPEED_REFRESH_SECONDS = '2'
+  LOCAL_TRANSCRIBE_MODEL = 'tiny.en'
 
 [http_service]
   internal_port = 8000
   force_https = true
-  auto_stop_machines = false   # Keep always-on (free allowance covers 1 shared-cpu-1x VM)
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [http_service.concurrency]
-    type = "requests"
+    type = 'requests'
     hard_limit = 25
     soft_limit = 20
 
 [[vm]]
-  size = "shared-cpu-1x"   # Free tier — 256MB RAM
-  memory = "512mb"         # Bump to 512MB so faster-whisper fits
-
-[env]
-  # Whisper: use tiny model to save RAM on free VM
-  LOCAL_TRANSCRIBE_MODEL = "tiny.en"
-  # Tune refresh intervals to be easy on the free VM
-  F1_HEAVY_LIVE_REFRESH_SECONDS = "10"
-  F1_HEAVY_FETCH_TTL = "10"
-  F1_SPEED_REFRESH_SECONDS = "2"
-  F1_LOCATION_REFRESH_SECONDS = "3"
-
-# Secrets (set via: fly secrets set OPENAI_API_KEY=xxx)
-# Do NOT put real keys here.
-# [env]
-#   OPENAI_API_KEY = ""   <-- use: fly secrets set OPENAI_API_KEY=your_key
+  size = 'shared-cpu-1x'
+  memory = '256mb'
+  cpus = 1
+  memory_mb = 256
