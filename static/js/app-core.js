@@ -2806,7 +2806,6 @@ ${teams.map((t, i) => {
                 // The cache returns in ~150ms, which is too fast for the smoke and
                 // loading messages to be visible. We wait at least 2.5 s so the
                 // car animation always plays through, then snap results in instantly.
-                const animStart = Date.now();
                 const MIN_ANIM_MS = 2500;
 
                 const [result] = await Promise.all([

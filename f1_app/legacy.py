@@ -28,15 +28,15 @@ from .sessions import latest_race_session_backend, live_driver_team_map_for_sess
 from .constants import TYRE_PACE_DEFAULT, TYRE_COLORS_DEFAULT, CIRCUIT_OVERTAKE_DEFAULT
 
 from .utils import canonical_team_name, get_tc, get_team_logo, normalize_driver_standings, normalize_constructors_standings, parse_iso_datetime, normalize_driver_name
-from .utils import iso_utc, latest_by_key
 
 from .weather import build_weather_backend
+
 from .track_codes import get_track_code_from_session
 
-# Import shared helpers from their canonical modules — avoid duplicating code
-from .predictions import _box_muller_normal, build_pace_model
 from .tyres import tyre_life_remaining, tyre_degradation_penalty, choose_next_compound, estimate_pit_window, get_deg_rate
+from .predictions import _box_muller_normal, build_pace_model
 
+from .utils import iso_utc, latest_by_key
 
 import json as _json
 _bootstrap_path = Path(DATA_DIR) / 'bootstrap_data.json'
@@ -1244,9 +1244,23 @@ def api_transcribe_radio() -> Any:
     result = transcribe_audio_url(audio_url, force=force)
     return jsonify(result)
 
-# /api/backtest was removed — it compared predicted vs actual winners but
-# was never called from the frontend. Delete if you see this comment after
-# the next release cycle.
+@legacy_api.post('/api/backtest')
+def api_backtest() -> Any:
+    payload = request.get_json(silent=True) or {}
+    races = payload.get('races') or []
+    if not races:
+        return jsonify({'ok': False, 'error': 'No races supplied for backtest'})
+    results = []
+    for race in races:
+        predicted = race.get('predictedWinner')
+        actual = race.get('actualWinner')
+        correct = bool(predicted and actual and predicted == actual)
+        results.append({'raceName': race.get('raceName') or 'Unknown', 'predictedWinner': predicted,
+                        'actualWinner': actual, 'winnerCorrect': correct})
+    total = len(results)
+    correct_count = sum(1 for r in results if r['winnerCorrect'])
+    return jsonify({'ok': True, 'totalRaces': total,
+                    'winnerAccuracy': correct_count / total if total else 0.0, 'results': results})
 
 @legacy_api.get('/api/h2h-telemetry')
 def api_h2h_telemetry() -> Any:
