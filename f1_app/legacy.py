@@ -28,14 +28,15 @@ from .sessions import latest_race_session_backend, live_driver_team_map_for_sess
 from .constants import TYRE_PACE_DEFAULT, TYRE_COLORS_DEFAULT, CIRCUIT_OVERTAKE_DEFAULT
 
 from .utils import canonical_team_name, get_tc, get_team_logo, normalize_driver_standings, normalize_constructors_standings, parse_iso_datetime, normalize_driver_name
+from .utils import iso_utc, latest_by_key
 
 from .weather import build_weather_backend
-
 from .track_codes import get_track_code_from_session
 
-from .tyres import tyre_life_remaining, tyre_degradation_penalty, choose_next_compound, estimate_pit_window
+# Import shared helpers from their canonical modules — avoid duplicating code
+from .predictions import _box_muller_normal, build_pace_model
+from .tyres import tyre_life_remaining, tyre_degradation_penalty, choose_next_compound, estimate_pit_window, get_deg_rate
 
-from .utils import iso_utc, latest_by_key
 
 import json as _json
 _bootstrap_path = Path(DATA_DIR) / 'bootstrap_data.json'
@@ -248,8 +249,6 @@ CIRCUIT_TECH_BRIEFS = {
     'ABU': {'brake': 'High', 'aero': 'Medium', 'overtake': 'Medium', 'stress': 'Brake cooling'}
 }
 
-def get_deg_rate(compound: str) -> float:
-    return TYRE_DEG_RATE.get(str(compound).upper(), 0.025)
 
 @legacy_api.get('/api/circuit-brief')
 def api_circuit_brief() -> Any:
@@ -305,47 +304,6 @@ def team_drivers_for(team_name: str, drivers: list[dict[str, Any]], team_order: 
     target = canonical_team_name(team_name, team_order)
     return [d for d in drivers or [] if canonical_team_name(d.get('team') or d.get('team_name') or '', team_order) == target]
 
-def _box_muller_normal(shape: tuple[int, ...], rng: np.random.Generator) -> np.ndarray:
-    """Box-Muller transform: produces exact standard normal samples from two
-    independent uniform draws.  Shape must be 2-D; returns same shape array."""
-    u1 = rng.uniform(1e-10, 1.0, shape)  # avoid log(0)
-    u2 = rng.uniform(0.0, 1.0, shape)
-    return np.sqrt(-2.0 * np.log(u1)) * np.cos(2.0 * np.pi * u2)
-
-def build_pace_model(
-    drivers: list[dict[str, Any]],
-    race_schedule: list[dict[str, Any]],
-    team_pace: dict[str, float],
-    driver_skill: dict[str, float],
-) -> np.ndarray:
-    """Returns a normalised numpy array of per-driver race-pace weights.
-
-    Uses a Bayesian evidence-weighted blend:
-      * Prior  = skill × team-pace composite
-      * Update = sqrt-damped points-per-race form
-    Evidence weight rises smoothly (smoothstep) from 0 → 1 as the season
-    progresses, so early races bias towards the prior and late-season
-    observations dominate.
-    """
-    done = max(sum(1 for r in race_schedule if r.get('done')), 1)
-    total = max(sum(1 for r in race_schedule if not r.get('canc')), 1)
-
-    skill = np.array([float(driver_skill.get(d.get('name'), 0.70)) for d in drivers])
-    team  = np.array([float(team_pace.get(d.get('team'), 0.55)) for d in drivers])
-    form_raw = np.array([max(float(d.get('pts', 0)) / done, 0.5) / 25.0 for d in drivers])
-
-    # Smoothstep evidence weight — rises cubically, suppresses early noise.
-    t = done / total
-    evidence_weight = t * t * (3.0 - 2.0 * t)
-
-    raw_prior = 0.65 + (skill * team - 0.35) * 0.6
-    prior = raw_prior / (raw_prior.sum() or 1.0)
-
-    flat_form = np.sqrt(form_raw)
-    form = flat_form / (flat_form.sum() or 1.0)
-
-    blended = prior * (1.0 - evidence_weight) + form * evidence_weight
-    return blended / (blended.sum() or 1.0)
 
 def generate_team_insights(drivers: list[dict[str, Any]], constructors: list[dict[str, Any]], race_schedule: list[dict[str, Any]], reliability: dict[str, float], team_pace: dict[str, float], live_pitstops: dict[str, float], team_metrics: dict[str, dict[str, Any]], team_order: list[str]) -> dict[str, dict[str, Any]]:
     done = max(sum(1 for r in race_schedule if r.get('done')), 1)
@@ -1286,23 +1244,9 @@ def api_transcribe_radio() -> Any:
     result = transcribe_audio_url(audio_url, force=force)
     return jsonify(result)
 
-@legacy_api.post('/api/backtest')
-def api_backtest() -> Any:
-    payload = request.get_json(silent=True) or {}
-    races = payload.get('races') or []
-    if not races:
-        return jsonify({'ok': False, 'error': 'No races supplied for backtest'})
-    results = []
-    for race in races:
-        predicted = race.get('predictedWinner')
-        actual = race.get('actualWinner')
-        correct = bool(predicted and actual and predicted == actual)
-        results.append({'raceName': race.get('raceName') or 'Unknown', 'predictedWinner': predicted,
-                        'actualWinner': actual, 'winnerCorrect': correct})
-    total = len(results)
-    correct_count = sum(1 for r in results if r['winnerCorrect'])
-    return jsonify({'ok': True, 'totalRaces': total,
-                    'winnerAccuracy': correct_count / total if total else 0.0, 'results': results})
+# /api/backtest was removed — it compared predicted vs actual winners but
+# was never called from the frontend. Delete if you see this comment after
+# the next release cycle.
 
 @legacy_api.get('/api/h2h-telemetry')
 def api_h2h_telemetry() -> Any:
