@@ -3,6 +3,7 @@ import os
 import logging
 import subprocess
 import atexit
+import time
 from flask import render_template
 from f1_app import create_app
 from f1_app.config import DATA_DIR
@@ -34,12 +35,25 @@ prediction_refresher.start(BOOTSTRAP_DATA)
 
 from f1_app.standings import get_dynamic_bootstrap
 
+# ── Bootstrap cache ──────────────────────────────────────────────────────────
+# get_dynamic_bootstrap() makes 3+ external HTTP calls (Jolpica, OpenF1) and
+# takes 2-7 seconds. Caching for 5 minutes means repeat page loads are instant
+# while standings still update frequently enough for a race dashboard.
+_BOOT_CACHE: dict = {}
+_BOOT_TTL   = 300.0  # seconds
+
+def _get_boot() -> dict:
+    now = time.time()
+    if not _BOOT_CACHE or now - _BOOT_CACHE.get('ts', 0.0) > _BOOT_TTL:
+        _BOOT_CACHE['data'] = get_dynamic_bootstrap(BOOTSTRAP_DATA)
+        _BOOT_CACHE['ts']   = now
+    return _BOOT_CACHE['data']
+
 @app.get("/")
 def index():
-    boot_copy = get_dynamic_bootstrap(BOOTSTRAP_DATA)
     return render_template(
         "indexsp_python_backend.html",
-        bootstrap_json=json.dumps(boot_copy)
+        bootstrap_json=json.dumps(_get_boot())
     )
 
 @app.get("/indexsp_python_backend.html")

@@ -50,12 +50,16 @@ ENV LOCAL_TRANSCRIBE_MODEL=tiny.en
 # Expose port
 EXPOSE 8000
 
-# Use gunicorn with a single worker (free VMs have limited RAM)
-# --timeout 120 handles slow first requests (e.g. Whisper model download)
+# Use gunicorn with gevent worker so SSE streams are handled as lightweight
+# greenlets instead of blocking OS threads. Without gevent, each open SSE
+# connection (live timing, location, speed) consumes one of the 4 threads
+# permanently, causing the app to hang for all other users.
+# gevent allows 500 concurrent connections on a single worker process.
 CMD gunicorn app:app \
     --bind "0.0.0.0:${PORT}" \
+    --worker-class gevent \
     --workers 1 \
-    --threads 4 \
+    --worker-connections 500 \
     --timeout 120 \
     --access-logfile - \
     --error-logfile -
