@@ -2801,10 +2801,22 @@ ${teams.map((t, i) => {
                 const allDrivers = liveDrivers.length ? liveDrivers : FB_DRIVERS;
                 const allConstructors = liveConstructors.length ? liveConstructors : FB_CONSTRUCTORS;
                 const RUNS = 100000;
-                const result = await runMonteCarlo(allDrivers, allConstructors, RUNS, 2000, (completed, totalRuns) => {
-                    const el = document.getElementById('mc-status');
-                    if (el) el.textContent = `AGGREGATING ${totalRuns.toLocaleString()} RUNS… ${Math.round((completed / totalRuns) * 100)}%`;
-                }, dnfDriver);
+
+                // Run the simulation and enforce a minimum animation duration.
+                // The cache returns in ~150ms, which is too fast for the smoke and
+                // loading messages to be visible. We wait at least 2.5 s so the
+                // car animation always plays through, then snap results in instantly.
+                const animStart = Date.now();
+                const MIN_ANIM_MS = 2500;
+
+                const [result] = await Promise.all([
+                    runMonteCarlo(allDrivers, allConstructors, RUNS, 2000, (completed, totalRuns) => {
+                        const el = document.getElementById('mc-status');
+                        if (el) el.textContent = `AGGREGATING ${totalRuns.toLocaleString()} RUNS… ${Math.round((completed / totalRuns) * 100)}%`;
+                    }, dnfDriver),
+                    new Promise(r => setTimeout(r, MIN_ANIM_MS))
+                ]);
+
                 latestMonteCarloResult = result;
                 renderPrediction(result);
             } catch (e) {
