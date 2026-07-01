@@ -7,6 +7,7 @@ from flask import render_template
 from f1_app import create_app
 from f1_app.config import DATA_DIR
 from f1_app import standings_refresher
+from f1_app import prediction_refresher
 
 app = create_app()
 
@@ -27,6 +28,9 @@ audit_bootstrap_driver_stats(BOOTSTRAP_DATA)
 
 # Start background 30-minute standings/priors refresher
 standings_refresher.start(BOOTSTRAP_DATA)
+
+# Start background prediction cache daemon (runs after standings settle)
+prediction_refresher.start(BOOTSTRAP_DATA)
 
 from f1_app.standings import get_dynamic_bootstrap
 

@@ -150,8 +150,18 @@ def api_live_pitstops() -> Any:
 
 @api.post("/api/monte-carlo")
 def api_monte_carlo() -> Any:
+    from . import prediction_refresher
+
+    # ── 1. Serve from background cache if ready (instant response) ──────────
+    force_fresh = str(request.args.get('fresh') or '').lower() in {'1', 'true'}
+    if not force_fresh and prediction_refresher.is_ready():
+        cached = prediction_refresher.get_cached()
+        cached['servedFromCache'] = True
+        cached['cacheAgeSeconds'] = round(prediction_refresher.get_cache_age(), 0)
+        return jsonify(cached)
+
+    # ── 2. Cache not ready yet — compute on-demand (fallback) ───────────────
     payload = request.json or {}
-    # Merge live dynamic priors overlay (from background refresher) into payload
     overlay = standings_refresher.get_overlay()
     if overlay.get('DRIVER_SKILL_PRIORS'):
         base_skill = payload.get('driverSkill') or {}
@@ -163,6 +173,7 @@ def api_monte_carlo() -> Any:
         payload = {**payload, 'teamPace': merged_pace}
     result = monte_carlo(payload)
     result['priorsAgeSeconds'] = round(standings_refresher.get_last_refresh_age(), 0)
+    result['servedFromCache'] = False
     return jsonify(result)
 
 
