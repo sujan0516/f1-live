@@ -182,10 +182,7 @@ def build_live_timing_backend() -> dict[str, Any]:
     }
 
 def build_live_qualifying_backend() -> dict[str, Any]:
-    sess, is_live = openf1_public.find_latest_session_of_type("Qualifying", year=openf1_public.CURRENT_F1_YEAR)
-    if sess:
-        payload = openf1_public.build_live_timing_payload(year=openf1_public.CURRENT_F1_YEAR)
-        if payload:
-            payload["dataSourceLabel"] = "OPENF1 QUALI"
-            return payload
-    return {'ok': True, 'contentHtml': '<div style="padding: 20px; color: var(--muted); text-align: center;">Qualifying data coming soon...</div>'}
+    payload = openf1_public.build_live_qualifying_payload(year=openf1_public.CURRENT_F1_YEAR)
+    if payload:
+        return payload
+    return {'ok': True, 'isLive': False, 'contentHtml': '<div style="padding: 20px; color: var(--muted); text-align: center;">Qualifying data coming soon...</div>'}

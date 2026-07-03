@@ -495,6 +495,113 @@ def build_live_timing_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
     }
 
 
+def build_live_qualifying_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
+    """Build a qualifying AI predictor payload from public OpenF1 API."""
+    sess, is_live = find_current_session(year=year)
+    if not sess:
+        sess, is_live = find_latest_session_of_type("Qualifying", year=year)
+        if not sess:
+            return None
+
+    sk = sess.get("session_key")
+    if not sk:
+        return None
+
+    drivers = get_drivers(sk)
+    laps = get_laps(sk)
+    
+    if not drivers:
+        return None
+
+    driver_map: Dict[Any, Dict[str, Any]] = {
+        d.get("driver_number"): {
+            "name": d.get("full_name") or d.get("name_acronym") or f"#{d.get('driver_number')}",
+            "acronym": d.get("name_acronym") or str(d.get("driver_number")),
+            "team": d.get("team_name") or "Unknown",
+            "color": ("#" + str(d.get("team_colour") or "").lstrip("#")) if d.get("team_colour") else "#ffffff",
+        }
+        for d in drivers if d.get("driver_number") is not None
+    }
+    
+    best_s1, best_s2, best_s3 = 999.0, 999.0, 999.0
+    s1_dn, s2_dn, s3_dn = None, None, None
+
+    driver_bests: Dict[Any, float] = {}
+    
+    for lap in laps:
+        dn = lap.get("driver_number")
+        if dn is None: continue
+        
+        s1 = _float_or_none(lap.get("duration_sector_1"))
+        s2 = _float_or_none(lap.get("duration_sector_2"))
+        s3 = _float_or_none(lap.get("duration_sector_3"))
+        
+        if s1 and s1 < best_s1:
+            best_s1, s1_dn = s1, dn
+        if s2 and s2 < best_s2:
+            best_s2, s2_dn = s2, dn
+        if s3 and s3 < best_s3:
+            best_s3, s3_dn = s3, dn
+            
+        lap_dur = _float_or_none(lap.get("lap_duration"))
+        if lap_dur:
+            if dn not in driver_bests or lap_dur < driver_bests[dn]:
+                driver_bests[dn] = lap_dur
+        
+    ideal_lap_raw = 0.0
+    if best_s1 < 999: ideal_lap_raw += best_s1
+    if best_s2 < 999: ideal_lap_raw += best_s2
+    if best_s3 < 999: ideal_lap_raw += best_s3
+    
+    ideal_lap_fmt = _format_lap(ideal_lap_raw) if ideal_lap_raw > 0 else "—"
+
+    sector_colors = [
+        driver_map.get(s1_dn, {}).get("color", "#a855f7") if s1_dn else "#a855f7",
+        driver_map.get(s2_dn, {}).get("color", "#a855f7") if s2_dn else "#a855f7",
+        driver_map.get(s3_dn, {}).get("color", "#a855f7") if s3_dn else "#a855f7",
+    ]
+
+    sorted_dns = sorted([dn for dn in driver_bests.keys()], key=lambda x: driver_bests[x])
+    
+    top3 = []
+    for dn in sorted_dns[:3]:
+        d_info = driver_map.get(dn, {})
+        gap_val = driver_bests[dn] - driver_bests[sorted_dns[0]]
+        gap_str = f"+{gap_val:.3f}s" if gap_val > 0 else "LEADER"
+        top3.append({
+            "name": d_info.get("name", f"#{dn}"),
+            "color": d_info.get("color", "#fff"),
+            "bestLapFmt": _format_lap(driver_bests[dn]),
+            "gap": gap_str
+        })
+
+    grid = []
+    for idx, dn in enumerate(sorted_dns):
+        d_info = driver_map.get(dn, {})
+        gap_val = driver_bests[dn] - driver_bests[sorted_dns[0]]
+        gap_str = f"+{gap_val:.3f}s" if gap_val > 0 else "LEADER"
+        grid.append({
+            "position": idx + 1,
+            "name": d_info.get("name", f"#{dn}"),
+            "color": d_info.get("color", "#fff"),
+            "bestLap": _format_lap(driver_bests[dn]),
+            "gap": gap_str
+        })
+
+    return {
+        "ok": True,
+        "isLive": is_live,
+        "circuitId": sess.get("circuit_key") or "unknown",
+        "circuitShort": sess.get("circuit_short_name") or "Circuit",
+        "sessionName": sess.get("session_name") or "Qualifying",
+        "idealLapFmt": ideal_lap_fmt,
+        "sectorColors": sector_colors,
+        "top3": top3,
+        "grid": grid,
+        "classified": grid
+    }
+
+
 def build_practice_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
     """Build a practice live-timing payload from the public OpenF1 API."""
     sess, is_live, age_label = find_latest_practice_session(year=year)
