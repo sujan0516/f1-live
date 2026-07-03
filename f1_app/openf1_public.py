@@ -371,9 +371,12 @@ def build_live_timing_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
     """Build a live-timing payload from the public OpenF1 API.
     Returns None when no usable session is found or data is unavailable.
     """
-    sess, is_live = find_latest_session_of_type("Race", year=year)
+    sess, is_live = find_current_session(year=year)
     if not sess:
-        return None
+        # Fallback to last race if no current session
+        sess, is_live = find_latest_session_of_type("Race", year=year)
+        if not sess:
+            return None
 
     sk = sess.get("session_key")
     if not sk:
