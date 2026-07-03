@@ -73,12 +73,15 @@ def _build_payload(static_boot: dict[str, Any]) -> dict[str, Any]:
     drivers = live_drivers if live_drivers else (boot.get('FB_DRIVERS') or [])
     constructors = live_constructors if live_constructors else (boot.get('FB_CONSTRUCTORS') or [])
 
-    # Merge live skill/pace overlay from the standings refresher daemon
+    # Merge live skill/pace/engine-tier overlay from the standings refresher daemon
     overlay = standings_refresher.get_overlay()
     driver_skill = {**boot.get('DRIVER_SKILL_PRIORS', {}), **overlay.get('DRIVER_SKILL_PRIORS', {})}
     team_pace    = {**boot.get('TEAM_PACE', {}),           **overlay.get('TEAM_PACE', {})}
+    # ENGINE_TIER: dynamically blended from actual DNF/pts data; falls back to
+    # the hardcoded constant inside monte_carlo() if not yet available.
+    engine_tier  = overlay.get('ENGINE_TIER') or {}
 
-    return {
+    payload: dict[str, Any] = {
         'drivers':      drivers,
         'constructors': constructors,
         'runs':         _BACKGROUND_RUNS,
@@ -87,6 +90,9 @@ def _build_payload(static_boot: dict[str, Any]) -> dict[str, Any]:
         'teamPace':     team_pace,
         'driverSkill':  driver_skill,
     }
+    if engine_tier:
+        payload['ENGINE_TIER'] = engine_tier
+    return payload
 
 
 def _do_refresh(static_boot: dict[str, Any]) -> None:

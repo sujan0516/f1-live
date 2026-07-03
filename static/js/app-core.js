@@ -2669,9 +2669,10 @@ ${teams.map((t, i) => {
                 const barW = Math.max(((d.probability || 0) / maxProb) * 100, 0.5);
                 const probText = (d.probability || 0) === 0 ? '&lt;0.1%' : `${d.probability}%`;
                 return `
-                    <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);">
+                    <div data-driver="${escapeHtml(d.name || 'Unknown')}" data-color="${col}" style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);">
                         <div style="width:20px;text-align:right;font-family:'Orbitron',sans-serif;font-size:10px;color:${i === 0 ? 'var(--gold)' : i === 1 ? 'var(--silver)' : i === 2 ? '#cd7f32' : 'var(--muted)'};flex-shrink:0;">${i + 1}</div>
                         <div style="width:145px;font-size:11px;flex-shrink:0;">${escapeHtml(d.name || 'Unknown')}</div>
+                        <div class="spark-container" style="width:40px;height:12px;margin:0 4px;flex-shrink:0;"></div>
                         <div style="font-size:9px;color:var(--muted);width:90px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(String(d.team || '').toUpperCase())}</div>
                         <div style="flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
                             <div class="nr-bar" data-w="${barW}" style="height:100%;width:0%;background:${col};border-radius:3px;transition:width 1s ease;"></div>
@@ -2698,7 +2699,7 @@ ${teams.map((t, i) => {
                 if (existingInsight) existingInsight.remove();
                 if (probList) {
                     probList.insertAdjacentHTML('afterend', `
-                        <div id="ai-insights-wrap" style="margin-top:20px;">
+                        <div id="ai-insights-wrap" class="animate-fade-in" style="margin-top:20px;">
                           <div style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:10px;">AI STRATEGY INSIGHTS</div>
                           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${explHtml}</div>
                         </div>
@@ -2765,6 +2766,100 @@ ${teams.map((t, i) => {
                 <p><strong>${escapeHtml(String(champConstructorName))}</strong> leads the Constructors' outlook at <strong>${result?.champConstructorProb ?? 0}%<\/strong>, with a projected total of <strong>${result?.champConstructorPts ?? 0} points<\/strong>${constructorGap ? ` and roughly ${constructorGap} points in hand over ${escapeHtml(secondConstructor?.[0] || 'the nearest challenger')}` : ''}.</p>
                 <p>The model blended live 2026 standings, remaining schedule strength, reliability priors, sprint weekends and <strong>${Number(result?.runs || 0).toLocaleString()} Monte Carlo runs<\/strong> across the remaining <strong>${result?.racesRemaining ?? 0} races<\/strong> and <strong>${result?.remainingSprints ?? 0} sprints<\/strong>.</p>
             `;
+
+            // Phase 15: Points Distribution Chart
+            const distSec = document.getElementById('distribution-sec');
+            if (distSec && result?.pointsDistribution) {
+                distSec.style.display = 'block';
+                distSec.classList.add('animate-fade-in');
+                const ctxD = document.getElementById('points-dist-chart').getContext('2d');
+                if (window.distChartD) { window.distChartD.destroy(); }
+                
+                const datasetsD = [];
+                const topDrivers = Object.keys(result.pointsDistribution);
+                topDrivers.forEach(driverName => {
+                    const dData = result.pointsDistribution[driverName];
+                    const col = getTC(FB_DRIVERS.find(d => d.name === driverName)?.team || '');
+                    datasetsD.push({
+                        label: driverName,
+                        data: dData.counts,
+                        borderColor: col,
+                        backgroundColor: col + '33', // 20% opacity
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                    });
+                });
+
+                const leaderEdgesD = result.pointsDistribution[topDrivers[0]].bin_edges.slice(0, -1).map(b => Math.round(b));
+
+                window.distChartD = new Chart(ctxD, {
+                    type: 'line',
+                    data: { labels: leaderEdgesD, datasets: datasetsD },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            x: { title: { display: true, text: 'Total Championship Points', color: '#86868b' }, ticks: { color: '#86868b', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            y: { display: false, grid: { display: false } }
+                        },
+                        plugins: {
+                            legend: { labels: { color: '#fff', font: { family: 'IBM Plex Mono', size: 10 }, usePointStyle: true, boxWidth: 6 } },
+                            tooltip: { backgroundColor: 'rgba(0,0,0,0.8)', titleFont: { family: 'Orbitron' }, bodyFont: { family: 'IBM Plex Mono' }, padding: 12, cornerRadius: 8 }
+                        },
+                        animation: {
+                            y: { duration: 2000, delay: (ctx) => ctx.dataIndex * 10, easing: 'easeOutQuart' }
+                        }
+                    }
+                });
+            }
+
+            if (distSec && result?.constructorDistribution) {
+                const ctxC = document.getElementById('constructor-dist-chart').getContext('2d');
+                if (window.distChartC) { window.distChartC.destroy(); }
+                
+                const datasetsC = [];
+                const topConstructors = Object.keys(result.constructorDistribution);
+                topConstructors.forEach(constructorName => {
+                    const cData = result.constructorDistribution[constructorName];
+                    const col = getTC(constructorName);
+                    datasetsC.push({
+                        label: constructorName,
+                        data: cData.counts,
+                        borderColor: col,
+                        backgroundColor: col + '33',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                    });
+                });
+
+                const leaderEdgesC = result.constructorDistribution[topConstructors[0]].bin_edges.slice(0, -1).map(b => Math.round(b));
+
+                window.distChartC = new Chart(ctxC, {
+                    type: 'line',
+                    data: { labels: leaderEdgesC, datasets: datasetsC },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            x: { title: { display: true, text: 'Total Championship Points', color: '#86868b' }, ticks: { color: '#86868b', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            y: { display: false, grid: { display: false } }
+                        },
+                        plugins: {
+                            legend: { labels: { color: '#fff', font: { family: 'IBM Plex Mono', size: 10 }, usePointStyle: true, boxWidth: 6 } },
+                            tooltip: { backgroundColor: 'rgba(0,0,0,0.8)', titleFont: { family: 'Orbitron' }, bodyFont: { family: 'IBM Plex Mono' }, padding: 12, cornerRadius: 8 }
+                        },
+                        animation: {
+                            y: { duration: 2000, delay: (ctx) => ctx.dataIndex * 10, easing: 'easeOutQuart' }
+                        }
+                    }
+                });
+            }
         }
 
         async function runPrediction() {

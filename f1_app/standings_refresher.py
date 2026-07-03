@@ -129,6 +129,26 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
         if new_pace:
             overlay['TEAM_PACE'] = new_pace
 
+        # ── Dynamic engine tier update ──────────────────────────────────────────
+        # Blend ENGINE_TIER priors with observed mechanical DNF rates and
+        # pts-per-race deviations. Covers ALL 11 teams automatically.
+        if races:
+            try:
+                from .predictions import compute_dynamic_engine_tiers
+                race_schedule = static_boot.get('RACE_SCHEDULE') or []
+                dynamic_tiers = compute_dynamic_engine_tiers(
+                    races=races,
+                    race_schedule=race_schedule,
+                )
+                overlay['ENGINE_TIER'] = dynamic_tiers
+                logger.info(
+                    '[standings_refresher] ENGINE_TIER updated from %d race results, '
+                    '%d teams observed.',
+                    len(races), len(dynamic_tiers),
+                )
+            except Exception as e_tier:
+                logger.error('[standings_refresher] ENGINE_TIER update failed: %s', e_tier)
+
         with _LOCK:
             global _OVERLAY, _LAST_REFRESH
             _OVERLAY = overlay

@@ -59,3 +59,32 @@ CIRCUIT_OVERTAKE_DEFAULT = {
 
 PTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
 SPRINT_PTS = [8, 7, 6, 5, 4, 3, 2, 1]
+
+# ── Track Characteristics (2026) ───────────────────────────────────────────
+# Defines whether a track demands high downforce, high speed, or is balanced.
+# Used to adjust team pace based on their car concept.
+TRACK_CHARACTERISTICS = {
+    'MON': 'high_downforce', 'SGP': 'high_downforce', 'HUN': 'high_downforce',
+    'ITA': 'high_speed', 'LVS': 'high_speed', 'SAU': 'high_speed', 'AZE': 'high_speed',
+    'SPA': 'high_speed', 'MEX': 'high_downforce',
+    # Others default to 'balanced'
+}
+
+# ── Car Concepts (2026) ──────────────────────────────────────────────────────
+# Defines where each car excels.
+# high_speed = straight-line rockets (draggy cars suffer)
+# high_downforce = cornering monsters (slippery cars suffer)
+# balanced = good everywhere
+CAR_CONCEPTS = {
+    'McLaren': 'high_downforce',
+    'Williams': 'high_speed',
+    'Red Bull': 'high_speed',
+    'Ferrari': 'balanced',
+    'Mercedes': 'balanced',
+    'Aston Martin': 'high_downforce',
+    'Racing Bulls': 'high_speed',
+    'Haas': 'balanced',
+    'Alpine': 'high_downforce',
+    'Audi': 'balanced',
+    'Cadillac': 'balanced',
+}

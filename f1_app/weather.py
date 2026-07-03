@@ -53,7 +53,7 @@ def build_weather_backend(track_code: Optional[str]) -> Dict[str, Any]:
     })
     
     fallback = fallback_weather(code)
-    data = safe_http_json(f'https://api.open-meteo.com/v1/forecast?{query}', timeout=6.0) or {}
+    data = safe_http_json(f'https://api.open-meteo.com/v1/forecast?{query}', timeout=15.0) or {}
     daily = data.get('daily') or {}
     times = daily.get('time') or []
     if not times:

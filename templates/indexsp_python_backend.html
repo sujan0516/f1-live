@@ -19,7 +19,8 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;600&family=Barlow+Condensed:wght@300;400;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=3">
     <script>
         window.onerror = function (msg, src, line, col, err) {
             const ls = document.getElementById('loading-screen');
@@ -343,6 +344,33 @@
                         WIN PROBABILITY</div>
                     <div class="ai-box">
                         <div id="prob-list"></div>
+                    </div>
+                </div>
+                <div id="distribution-sec" style="display:none; margin-bottom: 16px;">
+                    <div
+                        style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:6px;">
+                        POINTS DISTRIBUTION (TOP 3)</div>
+                    <div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.4;">
+                        <strong>How to read this graph:</strong> The horizontal axis represents the final total
+                        championship points. The height of the curve (vertical axis) shows how frequently that score
+                        occurred across all 3,000 Monte Carlo simulations. The peak represents the most likely outcome,
+                        and overlapping curves indicate a tight battle for points.
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                        <div class="ai-box" style="padding: 16px;">
+                            <div style="font-size:10px;color:var(--text);margin-bottom:8px;font-weight:600;">DRIVERS
+                            </div>
+                            <div style="position: relative; height: 220px; width: 100%;">
+                                <canvas id="points-dist-chart"></canvas>
+                            </div>
+                        </div>
+                        <div class="ai-box" style="padding: 16px;">
+                            <div style="font-size:10px;color:var(--text);margin-bottom:8px;font-weight:600;">
+                                CONSTRUCTORS</div>
+                            <div style="position: relative; height: 220px; width: 100%;">
+                                <canvas id="constructor-dist-chart"></canvas>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="ai-box">
@@ -1021,12 +1049,12 @@
         </div>
     </div>
 
-    <script src="/static/js/app-core.js"></script>
+    <script src="/static/js/app-core.js?v=3"></script>
 
 
-    <script src="/static/js/monte-carlo.js"></script>
+    <script src="/static/js/monte-carlo.js?v=3"></script>
 
-    <script src="/static/js/tyres.js"></script>
+    <script src="/static/js/tyres.js?v=3"></script>
 </body>
 
 </html>

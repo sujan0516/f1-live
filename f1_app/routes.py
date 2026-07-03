@@ -72,7 +72,7 @@ def api_source_health() -> Any:
     jolpica_probe = _probe("https://api.jolpi.ca/ergast/f1/2025/results.json?limit=1", timeout=5.0)
 
     # Weather (open-meteo — free, no key)
-    weather_probe = _probe("https://api.open-meteo.com/v1/forecast?latitude=25.95&longitude=55.60&current=temperature_2m", timeout=5.0)
+    weather_probe = _probe("https://api.open-meteo.com/v1/forecast?latitude=25.95&longitude=55.60&current=temperature_2m", timeout=10.0)
 
     # LiveF1 — check module + thread status
     lf1_status = livef1_provider.status()
@@ -171,6 +171,10 @@ def api_monte_carlo() -> Any:
         base_pace = payload.get('teamPace') or {}
         merged_pace = {**overlay['TEAM_PACE'], **base_pace}
         payload = {**payload, 'teamPace': merged_pace}
+    # Pass dynamically-updated engine tiers; monte_carlo() falls back to
+    # its hardcoded constant if this key is missing.
+    if overlay.get('ENGINE_TIER'):
+        payload = {**payload, 'ENGINE_TIER': overlay['ENGINE_TIER']}
     result = monte_carlo(payload)
     result['priorsAgeSeconds'] = round(standings_refresher.get_last_refresh_age(), 0)
     result['servedFromCache'] = False

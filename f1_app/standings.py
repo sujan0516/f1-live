@@ -373,6 +373,11 @@ def get_dynamic_bootstrap(static_boot: dict) -> dict:
         drivers = standings.get('liveDrivers') or []
         constructors = standings.get('liveConstructors') or []
         
+        if not drivers:
+            drivers = boot.get('FB_DRIVERS') or []
+        if not constructors:
+            constructors = boot.get('FB_CONSTRUCTORS') or []
+        
         if drivers:
             max_pts = max((d.get('pts', 0) for d in drivers), default=1)
             max_pts = max(max_pts, 1) # prevent div by zero
@@ -417,6 +422,26 @@ def get_dynamic_bootstrap(static_boot: dict) -> dict:
         updated = merge_race_schedule_from_results(boot.get('RACE_SCHEDULE') or [], races)
         if updated:
             boot['RACE_SCHEDULE'] = updated
+
+        # ── Dynamic engine tier update ─────────────────────────────────────────
+        # Re-compute engine tier deltas from actual race results every time the
+        # bootstrap refreshes (every 5 min cache + 30 min background refresh).
+        # This means as the season progresses, teams that are genuinely struggling
+        # with their PU will see their reliability/pace automatically penalised
+        # more, and teams that improve will benefit. No manual tuning needed.
+        if races:
+            try:
+                from .predictions import compute_dynamic_engine_tiers
+                dynamic_tiers = compute_dynamic_engine_tiers(
+                    races=races,
+                    race_schedule=boot.get('RACE_SCHEDULE') or [],
+                )
+                boot['ENGINE_TIER'] = dynamic_tiers
+                _logger = logging.getLogger('f1_app')
+                _logger.info('Engine tiers updated from %d race results.', len(races))
+            except Exception as e_tier:
+                _logger = logging.getLogger('f1_app')
+                _logger.error('Failed to update dynamic engine tiers: %s', e_tier)
     except Exception as e:
         logger = logging.getLogger('f1_app')
         logger.error(f"Failed to update RACE_SCHEDULE from live results: {e}")

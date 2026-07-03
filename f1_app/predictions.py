@@ -3,7 +3,7 @@ import numpy as np
 from typing import Any
 from .config import TEAM_ORDER_DEFAULT
 from .utils import normalize_driver_standings, normalize_constructors_standings, canonical_team_name
-from .constants import PTS_TABLE, SPRINT_PTS, CIRCUIT_OVERTAKE_DEFAULT
+from .constants import PTS_TABLE, SPRINT_PTS, CIRCUIT_OVERTAKE_DEFAULT, TRACK_CHARACTERISTICS, CAR_CONCEPTS
 from .tyres import get_deg_rate
 from .sessions import infer_total_laps
 
@@ -15,9 +15,169 @@ ENGINE_MAP: dict[str, str] = {
     'Red Bull': 'Ford', 'Racing Bulls': 'Ford',
     'Aston Martin': 'Honda',
     'Alpine': 'Alpine',
-    'Audi': 'Audi', 
+    'Audi': 'Audi',
     'Cadillac': 'Cadillac',
 }
+
+# ── Full 2026 Engine Tier System ────────────────────────────────────────────
+# Each team has an individually calibrated pace_delta and reliability_delta
+# reflecting their specific engine supplier relationship in 2026.
+#
+# Basis:
+#   Mercedes works  — best PU in the field, zero problems                [+]
+#   McLaren/Williams — Mercedes customers, big integration deficit        [-]
+#   Ferrari works   — solid second-best PU, competitive                  [+]
+#   Haas            — Ferrari customer, decent but behind works           [-]
+#   Red Bull (Ford) — new Ford partnership, teething issues               [~]
+#   Racing Bulls    — Ford customer, slightly worse than works RB         [-]
+#   Aston Martin    — Honda supply, solid mid-tier                        [~]
+#   Alpine          — own Renault PU, been struggling all year            [-]
+#   Audi            — new manufacturer, major reliability concerns        [--]
+#   Cadillac        — new manufacturer, biggest development gap           [--]
+#
+# pace_delta  : additive adjustment on the raw_prior pace score
+# rel_delta   : additive adjustment on the driver's blended reliability prior
+
+ENGINE_TIER: dict[str, dict[str, float]] = {
+    # ── Mercedes supplier ──────────────────────────────────────────────────
+    'Mercedes':      {'pace_delta': +0.014, 'rel_delta': +0.015},  # works: best PU, rock-solid
+    'McLaren':       {'pace_delta': -0.018, 'rel_delta': -0.040},  # customer: big integration issues
+    'Williams':      {'pace_delta': -0.016, 'rel_delta': -0.038},  # customer: similar deficit
+    # ── Ferrari supplier ───────────────────────────────────────────────────
+    'Ferrari':       {'pace_delta': +0.010, 'rel_delta': +0.010},  # works: competitive, reliable
+    'Haas':          {'pace_delta': -0.008, 'rel_delta': -0.015},  # customer: behind works Ferrari
+    # ── Ford supplier (Red Bull partnership) ───────────────────────────────
+    'Red Bull':      {'pace_delta': -0.005, 'rel_delta': -0.010},  # works: new Ford PU, some teething
+    'Racing Bulls':  {'pace_delta': -0.012, 'rel_delta': -0.020},  # customer: worse integration than RB
+    # ── Honda supplier ─────────────────────────────────────────────────────
+    'Aston Martin':  {'pace_delta': +0.002, 'rel_delta': +0.005},  # Honda: solid mid-tier, stable
+    # ── Alpine (own PU) ────────────────────────────────────────────────────
+    'Alpine':        {'pace_delta': -0.020, 'rel_delta': -0.025},  # own Renault PU, struggling
+    # ── New manufacturers ──────────────────────────────────────────────────
+    'Audi':          {'pace_delta': -0.025, 'rel_delta': -0.035},  # new entry, reliability issues
+    'Cadillac':      {'pace_delta': -0.030, 'rel_delta': -0.040},  # new entry, largest gap
+}
+
+# ── Championship Contender Gap Factors ──────────────────────────────────────
+# When the top-3 gap is tight, the simulation applies extra variance to model
+# championship pressure racing. Reference: Verstappen 2024 — closed a large gap
+# to a 2-pt difference, proving compressed standings can swing dramatically.
+TIGHT_GAP_THRESHOLD: float = 30.0      # pts — if P1-P3 gap ≤ this, activate boost
+CHAMP_VARIANCE_BOOST: float = 0.06     # extra σ for contenders within striking distance
+STRIKING_DISTANCE_PTS: float = 80.0    # pts behind leader — within this = contender
+COMEBACK_VARIANCE_FACTOR: float = 0.04 # Verstappen-precedent late-season swing factor
+
+# Regex: statuses that indicate a mechanical/power-unit failure (not crashes/incidents)
+import re as _re
+_MECH_FAIL_RE = _re.compile(
+    r'Engine|Gearbox|Power Unit|ERS|MGU|Electrical|Hydraulics|Turbo|Exhaust|'
+    r'Driveshaft|Differential|Transmission|Overheating|Oil|Fuel system|'
+    r'Water leak|Fire|Mechanical|Throttle|Brake|Suspension|Wheel nut|Tyre',
+    _re.IGNORECASE,
+)
+
+
+def compute_dynamic_engine_tiers(
+    races: list[dict[str, Any]],
+    race_schedule: list[dict[str, Any]],
+    base_tiers: dict[str, dict[str, float]] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Dynamically update ENGINE_TIER from actual race results each season.
+
+    Uses the same smooth cubic-Hermite evidence weighting curve used elsewhere
+    in the codebase so early-season results have low impact and late-season
+    results fully override the hardcoded priors.
+
+    Two signals are extracted per team:
+    - rel_delta: derived from mechanical DNF rate vs. a neutral baseline (~7%)
+    - pace_delta: derived from average pts-per-race vs. the field average,
+      treated as a deviation from the mid-tier expectation.
+
+    The blended output is stored in boot['ENGINE_TIER'] by get_dynamic_bootstrap()
+    and read back by monte_carlo() via payload.get('ENGINE_TIER').
+    """
+    import copy
+    tiers = copy.deepcopy(base_tiers or ENGINE_TIER)
+
+    if not races:
+        return tiers
+
+    total_races_in_cal = max(sum(1 for r in race_schedule if not r.get('canc')), 1)
+    done_count = len(races)
+    t = done_count / total_races_in_cal
+    # Smooth S-curve: low weight early, high weight late
+    evidence_weight = t * t * (3.0 - 2.0 * t)
+
+    # ── Accumulate per-team stats ──────────────────────────────────────────
+    team_entries:  dict[str, int]   = {}  # total driver-race entries per team
+    team_mech_dnf: dict[str, int]   = {}  # mechanical DNF count
+    team_pts:      dict[str, float] = {}  # total points scored
+
+    # Map Jolpica constructor names → canonical names used in ENGINE_TIER
+    _JOLPICA_TO_CANONICAL: dict[str, str] = {
+        'Mercedes': 'Mercedes', 'McLaren': 'McLaren', 'Williams': 'Williams',
+        'Ferrari': 'Ferrari', 'Haas F1 Team': 'Haas', 'Haas': 'Haas',
+        'Red Bull': 'Red Bull', 'RB': 'Racing Bulls', 'Racing Bulls': 'Racing Bulls',
+        'Aston Martin': 'Aston Martin',
+        'Alpine F1 Team': 'Alpine', 'Alpine': 'Alpine',
+        'Audi': 'Audi', 'Cadillac': 'Cadillac',
+    }
+
+    for race in races:
+        for result in race.get('Results') or []:
+            raw_team = ((result.get('Constructor') or {}).get('name') or '').strip()
+            team = _JOLPICA_TO_CANONICAL.get(raw_team, raw_team)
+            if not team:
+                continue
+
+            pts = float(result.get('points') or 0)
+            status = str(result.get('status') or '')
+            is_mech = bool(_MECH_FAIL_RE.search(status))
+
+            team_entries[team]  = team_entries.get(team, 0) + 1
+            team_mech_dnf[team] = team_mech_dnf.get(team, 0) + (1 if is_mech else 0)
+            team_pts[team]      = team_pts.get(team, 0) + pts
+
+    if not team_entries:
+        return tiers
+
+    # Field average pts-per-entry (used to centre pace_delta signal)
+    total_entries = max(sum(team_entries.values()), 1)
+    total_pts     = sum(team_pts.values())
+    field_avg_pts_per_entry = total_pts / total_entries
+
+    NEUTRAL_MECH_RATE = 0.07   # ~7% — historical baseline for a healthy PU
+    REL_SCALE         = 0.50   # how much a 1% extra DNF rate shifts rel_delta
+    PACE_SCALE        = 0.002  # how much 1 pt above/below average shifts pace_delta
+    MAX_PACE_DELTA    = 0.04   # cap on dynamic pace adjustment
+    MAX_REL_DELTA     = 0.06   # cap on dynamic reliability adjustment
+
+    for team, entries in team_entries.items():
+        mech_rate = team_mech_dnf.get(team, 0) / max(entries, 1)
+        avg_pts   = team_pts.get(team, 0) / max(entries, 1)
+
+        # Observed signals — centred on neutral
+        obs_rel_delta  = -float(np.clip((mech_rate - NEUTRAL_MECH_RATE) * REL_SCALE,
+                                        -MAX_REL_DELTA, MAX_REL_DELTA))
+        obs_pace_delta = float(np.clip((avg_pts - field_avg_pts_per_entry) * PACE_SCALE,
+                                       -MAX_PACE_DELTA, MAX_PACE_DELTA))
+
+        prior = tiers.get(team, {'pace_delta': 0.0, 'rel_delta': 0.0})
+        blended_rel  = prior['rel_delta']  * (1.0 - evidence_weight) + obs_rel_delta  * evidence_weight
+        blended_pace = prior['pace_delta'] * (1.0 - evidence_weight) + obs_pace_delta * evidence_weight
+
+        tiers[team] = {
+            'pace_delta': round(float(np.clip(blended_pace, -MAX_PACE_DELTA, MAX_PACE_DELTA)), 4),
+            'rel_delta':  round(float(np.clip(blended_rel,  -MAX_REL_DELTA,  MAX_REL_DELTA)),  4),
+        }
+
+    logger.info(
+        'Dynamic engine tiers updated (evidence_weight=%.2f, %d teams observed): %s',
+        evidence_weight, len(team_entries),
+        {t: v for t, v in tiers.items() if t in team_entries},
+    )
+    return tiers
+
 
 DRIVER_CRASH_RISK: dict[str, float] = {
     'Max Verstappen': 0.10, 'Lewis Hamilton': 0.08, 'Charles Leclerc': 0.22,
@@ -46,7 +206,14 @@ def build_pace_model(
     race_schedule: list[dict[str, Any]],
     team_pace: dict[str, float],
     driver_skill: dict[str, float],
+    engine_tier: dict[str, dict[str, float]] | None = None,
 ) -> np.ndarray:
+    """Build normalised pace array for all drivers.
+
+    engine_tier: live-updated tier dict (from compute_dynamic_engine_tiers).
+    Falls back to the hardcoded ENGINE_TIER constant if not supplied.
+    """
+    _tier = engine_tier if engine_tier is not None else ENGINE_TIER
     done = max(sum(1 for r in race_schedule if r.get('done')), 1)
     total = max(sum(1 for r in race_schedule if not r.get('canc')), 1)
 
@@ -58,6 +225,17 @@ def build_pace_model(
     evidence_weight = t * t * (3.0 - 2.0 * t)
 
     raw_prior = 0.65 + (skill * team - 0.35) * 0.6
+
+    # ── Full Engine Tier Pace Adjustments ───────────────────────────────────
+    # Every team has an individually tuned pace_delta based on their 2026
+    # engine supplier relationship (works vs customer, new vs established).
+    # Uses the dynamically updated tier if available, else hardcoded priors.
+    for i, d in enumerate(drivers):
+        team_name = d.get('team', '')
+        tier = _tier.get(team_name, {})
+        delta = float(tier.get('pace_delta', 0.0))
+        raw_prior[i] = float(np.clip(raw_prior[i] + delta, 0.01, 1.0))
+
     prior = raw_prior / (raw_prior.sum() or 1.0)
 
     flat_form = np.sqrt(form_raw)
@@ -65,6 +243,55 @@ def build_pace_model(
 
     blended = prior * (1.0 - evidence_weight) + form * evidence_weight
     return blended / (blended.sum() or 1.0)
+
+
+def _compute_championship_variance(
+    driver_names: list[str],
+    current_pts: np.ndarray,
+) -> np.ndarray:
+    """Return per-driver extra pace σ based on championship standings.
+
+    Three effects:
+    1. Tight-gap boost: if P1-P3 gap ≤ TIGHT_GAP_THRESHOLD, contenders in
+       the top-3 race with higher variance (nothing-to-lose intensity).
+    2. Comeback factor: any driver within STRIKING_DISTANCE_PTS of the leader
+       receives a Verstappen-2024-precedent variance uplift.
+    3. Leader pressure: the current leader races slightly more conservatively
+       (lower variance), as they protect their advantage.
+    """
+    n = len(driver_names)
+    extra_sigma = np.zeros(n, dtype=np.float64)
+    if n == 0:
+        return extra_sigma
+
+    sorted_pts = np.sort(current_pts)[::-1]
+    leader_pts = float(sorted_pts[0]) if len(sorted_pts) > 0 else 0.0
+    p3_pts = float(sorted_pts[2]) if len(sorted_pts) > 2 else 0.0
+    top3_gap = leader_pts - p3_pts
+
+    for i, name in enumerate(driver_names):
+        pts = float(current_pts[i])
+        gap_to_leader = leader_pts - pts
+
+        # Is this driver the current leader?
+        is_leader = (pts >= leader_pts - 0.1)
+
+        # Tight-gap championship pressure (all top-3 when gap is ≤ threshold)
+        if top3_gap <= TIGHT_GAP_THRESHOLD and gap_to_leader <= top3_gap:
+            if is_leader:
+                # Leader drives slightly more conservatively
+                extra_sigma[i] -= 0.01
+            else:
+                extra_sigma[i] += CHAMP_VARIANCE_BOOST
+
+        # Verstappen-2024 comeback factor: any driver within striking distance
+        if 0 < gap_to_leader <= STRIKING_DISTANCE_PTS:
+            # Scale: full bonus at 1-pt gap, tapers off toward STRIKING_DISTANCE_PTS
+            scale = 1.0 - (gap_to_leader / STRIKING_DISTANCE_PTS)
+            extra_sigma[i] += COMEBACK_VARIANCE_FACTOR * scale
+
+    return extra_sigma
+
 
 def _simulate_race_vectorised(
     pace: np.ndarray,
@@ -77,7 +304,11 @@ def _simulate_race_vectorised(
     total_laps: int,
     runs: int,
     rng: np.random.Generator,
+    champ_extra_sigma: np.ndarray | None = None,
+    engine_tier: dict[str, dict[str, float]] | None = None,
+    track_code: str = 'MIA',
 ) -> tuple[np.ndarray, np.ndarray]:
+    _tier = engine_tier if engine_tier is not None else ENGINE_TIER
     n = len(driver_names)
     pts_lookup = np.array(PTS_TABLE + [0] * max(n - len(PTS_TABLE), 0), dtype=np.int32)
 
@@ -87,12 +318,40 @@ def _simulate_race_vectorised(
     wet_mult = np.array([WET_KINGS.get(nm, 0.98) for nm in driver_names])
     wet_mult_mat = 1.0 + wet_f[:, np.newaxis] * (wet_mult[np.newaxis, :] - 1.0)
     
+    # ── Track & Car Concept Matching ─────────────────────────────────────────
+    # Adjust base pace depending on how the car concept matches the track type.
+    track_type = TRACK_CHARACTERISTICS.get(track_code, 'balanced')
+    concept_mult = np.ones(n, dtype=np.float64)
+    for i, team in enumerate(driver_teams):
+        car_concept = CAR_CONCEPTS.get(team, 'balanced')
+        if track_type == car_concept:
+            concept_mult[i] -= 0.005 # Perfect match: slightly faster (-0.5% time)
+        elif track_type != 'balanced' and car_concept != 'balanced':
+            concept_mult[i] += 0.005 # Mismatch: slightly slower (+0.5% time)
+
     # Map abstract 'pace' array to base lap times in seconds
     base_lap_time = 90.0 - (pace[np.newaxis, :] * 100.0)
-    base_lap_time = base_lap_time * wet_mult_mat
+    base_lap_time = base_lap_time * wet_mult_mat * concept_mult[np.newaxis, :]
+
+    # ── Qualifying vs Race Pace split ────────────────────────────────────────
+    # Quali pace is slightly more erratic and rewards raw speed over consistency.
+    quali_noise = _box_muller_normal((runs, n), rng) * 0.4
+    quali_lap = base_lap_time + quali_noise
+    grid_order = np.argsort(quali_lap, axis=1) # Initial track position
 
     overtake_σ_scale = 0.75 + 0.25 * circuit_overtake
     base_sigma = np.where(is_wet, 0.45, 0.30) * overtake_σ_scale
+
+    # ── Championship-pressure variance boost ────────────────────────────────
+    # Add per-driver extra sigma from championship standings analysis.
+    # Drivers under pressure (tight gap, comeback mode) have higher lap-time
+    # variance — they take more risks to close the gap or defend.
+    if champ_extra_sigma is not None:
+        # base_sigma shape: (runs,), champ_extra_sigma shape: (n,)
+        # We broadcast: per-run sigma + per-driver extra (as a flat array added to noise)
+        champ_sigma_mat = champ_extra_sigma[np.newaxis, :]  # (1, n)
+    else:
+        champ_sigma_mat = np.zeros((1, len(driver_names)))
 
     # Race state initialization
     race_time = np.zeros((runs, n), dtype=np.float64)
@@ -104,7 +363,17 @@ def _simulate_race_vectorised(
     current_tyre = rng.integers(0, 3, size=(runs, n))
 
     # Reliability & Crash probability per lap
-    mech_surv = np.array([1.0 - (1.0 - float(reliability.get(nm, 0.93))) * 0.55 for nm in driver_names])
+    # ── Full Engine Tier Reliability Adjustment ──────────────────────────────
+    # Every team gets its own rel_delta from the active engine tier dict,
+    # covering all 2026 suppliers. Auto-updated each season from live results.
+    def _adjusted_reliability(nm: str, team: str) -> float:
+        base = float(reliability.get(nm, 0.93))
+        tier = _tier.get(team, {})
+        delta = float(tier.get('rel_delta', 0.0))
+        return float(np.clip(base + delta, 0.50, 0.99))
+
+    mech_surv = np.array([1.0 - (1.0 - _adjusted_reliability(nm, tm)) * 0.55
+                          for nm, tm in zip(driver_names, driver_teams)])
     mech_prob = 1.0 - mech_surv[np.newaxis, :]
     crash_base = np.array([DRIVER_CRASH_RISK.get(nm, 0.20) for nm in driver_names])
     wet_crash_scale = 1.0 + wet_f[:, np.newaxis] * 0.5
@@ -115,9 +384,18 @@ def _simulate_race_vectorised(
 
     # Main Lap Loop
     for lap in range(1, total_laps + 1):
-        # 1. Base Lap + Gaussian Noise
-        lap_noise = _box_muller_normal((runs, n), rng) * base_sigma[:, np.newaxis]
+        # 1. Base Lap + Gaussian Noise (includes championship pressure σ)
+        # Use quali grid order for the first lap to set initial positions
+        lap_noise = _box_muller_normal((runs, n), rng) * (base_sigma[:, np.newaxis] + champ_sigma_mat)
         lap_time = base_lap_time + lap_noise
+
+        if lap == 1:
+            # Add small delay based on grid position (0.2s per row)
+            grid_delay = np.zeros_like(lap_time)
+            for r_idx in range(runs):
+                for pos, d_idx in enumerate(grid_order[r_idx]):
+                    grid_delay[r_idx, d_idx] = pos * 0.1 
+            lap_time += grid_delay
 
         # 2. Tyre Degradation
         deg_penalty = compounds[current_tyre] * tyre_age
@@ -132,8 +410,7 @@ def _simulate_race_vectorised(
         # 4. Add to cumulative race time
         race_time += lap_time
 
-        # 5. Slipstream / Active Aero (X-Mode/Z-Mode 2026 regulations)
-        # Apply generic slipstream bonus if < 1.0s to car ahead
+        # 5. Slipstream / Active Aero
         if lap > 1:
             order = np.argsort(race_time, axis=1)
             sorted_time = np.take_along_axis(race_time, order, axis=1)
@@ -151,17 +428,13 @@ def _simulate_race_vectorised(
         if np.any(sc_active):
             leader_time = np.min(race_time, axis=1, keepdims=True)
             gap_to_leader = race_time - leader_time
-            # Compress gaps by 80% under SC
             race_time = np.where(sc_active[:, np.newaxis], leader_time + (gap_to_leader * 0.2), race_time)
 
         # 7. DNFs
         new_dnfs = rng.random((runs, n)) < dnf_chance
         dnf_mask |= new_dnfs
 
-    # Set DNF drivers to infinite time so they sort last
     race_time = np.where(dnf_mask, 1e9, race_time)
-
-    # Order by lowest race time (fastest wins)
     order = np.argsort(race_time, axis=1, kind='stable')
     pts_per_run = np.zeros((runs, n), dtype=np.int32)
     
@@ -207,15 +480,16 @@ def _simulate_sprint_vectorised(
 def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     drivers = payload.get('drivers') or []
     constructors = payload.get('constructors') or []
-    # Cap runs heavily to afford lap-by-lap physics
-    # Cap runs at 3000 for fast response on hosted free-tier servers.
-    # 3000 runs still yields statistically solid Monte Carlo results.
     runs = max(500, min(int(payload.get('runs') or 3000), 3000))
     race_schedule = payload.get('raceSchedule') or []
     reliability = payload.get('reliability') or {}
     team_pace = payload.get('teamPace') or {}
     driver_skill = payload.get('driverSkill') or {}
     circuit_overtake_map = payload.get('circuitOvertake') or CIRCUIT_OVERTAKE_DEFAULT
+
+    active_engine_tier: dict[str, dict[str, float]] = payload.get('ENGINE_TIER') or ENGINE_TIER
+    logger.debug('monte_carlo using engine_tier source: %s',
+                 'dynamic' if payload.get('ENGINE_TIER') else 'static')
 
     team_order = [canonical_team_name(c.get('name') or c.get('team_name') or c.get('team') or '') for c in constructors]
     team_order = [x for i, x in enumerate(team_order) if x and x not in team_order[:i]]
@@ -226,23 +500,26 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     if n == 0:
         return {'error': 'No drivers', 'runs': runs}
 
-    done = sum(1 for r in race_schedule if r.get('done'))
-    total = sum(1 for r in race_schedule if not r.get('canc'))
-    remaining = max(total - done, 0)
-    done_sprints = sum(1 for r in race_schedule if r.get('done') and r.get('sprint'))
-    total_sprints = sum(1 for r in race_schedule if (not r.get('canc')) and r.get('sprint'))
-    remaining_sprints = max(total_sprints - done_sprints, 0)
-
     driver_names = [d.get('name', 'Unknown') for d in drivers]
     driver_teams = [d.get('team', 'Unknown') for d in drivers]
     
     rng = np.random.default_rng()
-    pace_array = build_pace_model(drivers, race_schedule, team_pace, driver_skill)
+    pace_array = build_pace_model(
+        drivers, race_schedule, team_pace, driver_skill,
+        engine_tier=active_engine_tier,
+    )
     
     current_pts = np.array([float(d.get('pts', 0)) for d in drivers], dtype=np.float64)
     sim_pts = np.tile(current_pts, (runs, 1))
 
-    # Simulate remaining races only. The schedule must already be rolled forward by /api/race-context.
+    champ_extra_sigma = _compute_championship_variance(driver_names, current_pts)
+
+    sorted_pts_desc = np.sort(current_pts)[::-1]
+    leader_pts_now = float(sorted_pts_desc[0]) if len(sorted_pts_desc) > 0 else 0.0
+    p3_pts_now = float(sorted_pts_desc[2]) if len(sorted_pts_desc) > 2 else 0.0
+    top3_gap_now = leader_pts_now - p3_pts_now
+    championship_is_tight = top3_gap_now <= TIGHT_GAP_THRESHOLD
+
     completed_codes = {str(r.get("n") or "").upper() for r in race_schedule if r.get("done")}
     future_races = [r for r in race_schedule if (not r.get("done")) and (not r.get("canc")) and str(r.get("n") or "").upper() not in completed_codes]
     for r in future_races:
@@ -258,16 +535,17 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
             
         race_pts, _ = _simulate_race_vectorised(
             pace_array, driver_names, driver_teams, reliability,
-            overtake, sc_chance, rain_chance, total_laps, runs, rng
+            overtake, sc_chance, rain_chance, total_laps, runs, rng,
+            champ_extra_sigma=champ_extra_sigma,
+            engine_tier=active_engine_tier,
+            track_code=code,
         )
         sim_pts += race_pts
 
-    # Calculate probabilities
     winner_idx = np.argmax(sim_pts, axis=1)
     win_counts = np.bincount(winner_idx, minlength=n)
     win_probs = win_counts / runs
     
-    # Calculate team probabilities
     constructor_names = [
         canonical_team_name(c.get('name') or c.get('team_name') or c.get('team') or f'Team {i + 1}', TEAM_ORDER_DEFAULT)
         for i, c in enumerate(constructors)
@@ -285,12 +563,13 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     driver_projected_pts = np.median(sim_pts, axis=0)
     constructor_projected_pts = np.median(team_pts, axis=0) if len(constructors) else np.array([])
 
-    # Elimination detection: max possible pts = current + max remaining pts
-    # 26 pts per race (25+fastest lap), 8 per sprint; conservative
+    done = sum(1 for r in race_schedule if r.get('done'))
+    total = sum(1 for r in race_schedule if not r.get('canc'))
+    remaining = max(total - done, 0)
     done_sprints = sum(1 for r in race_schedule if r.get('done') and r.get('sprint'))
     total_sprints = sum(1 for r in race_schedule if not r.get('canc') and r.get('sprint'))
     remaining_sprints = max(total_sprints - done_sprints, 0)
-    max_pts_per_race = 26  # 25 + 1 fastest lap
+    max_pts_per_race = 26
     max_possible_extra = remaining * max_pts_per_race + remaining_sprints * 8
     leader_current_pts = float(np.max(current_pts)) if len(current_pts) else 0.0
 
@@ -315,6 +594,28 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
         })
     driver_rows.sort(key=lambda row: (-row['probability'], -row['projected_pts'], row['name']))
 
+    distribution_data = {}
+    if driver_rows:
+        # Simplify graph: only show Top 3 drivers to keep the X-axis focused and readable
+        top_drivers = [d['name'] for d in driver_rows[:3]]
+        top_driver_indices = [driver_names.index(name) for name in top_drivers]
+        
+        all_top_pts = sim_pts[:, top_driver_indices]
+        global_min_pts = float(np.min(all_top_pts))
+        global_max_pts = float(np.max(all_top_pts))
+
+        for name in top_drivers:
+            idx = driver_names.index(name)
+            pts_array = sim_pts[:, idx]
+            if global_max_pts > global_min_pts:
+                counts, bin_edges = np.histogram(pts_array, bins=30, range=(global_min_pts, global_max_pts))
+                distribution_data[name] = {
+                    'counts': counts.tolist(),
+                    'bin_edges': [round(float(b), 1) for b in bin_edges]
+                }
+            else:
+                distribution_data[name] = {'counts': [runs], 'bin_edges': [global_min_pts, global_max_pts]}
+
     constructor_probabilities = {
         name: round(float(prob) * 100.0, 1)
         for name, prob in zip(constructor_names, team_win_probs)
@@ -324,6 +625,37 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
         for name, pts in zip(constructor_names, constructor_projected_pts)
     }
 
+    constructor_distribution_data = {}
+    if constructor_probabilities:
+        # Sort constructors by probability, then by median points (to correctly rank 0% teams)
+        # Simplify graph: only show Top 3 constructors
+        top_constructors = sorted(
+            constructor_names,
+            key=lambda name: (
+                -constructor_probabilities.get(name, 0.0),
+                -constructor_median_pts.get(name, 0)
+            )
+        )[:3]
+        top_constructor_indices = [constructor_names.index(name) for name in top_constructors if name in constructor_names]
+        
+        if top_constructor_indices:
+            all_top_c_pts = team_pts[:, top_constructor_indices]
+            global_min_c_pts = float(np.min(all_top_c_pts))
+            global_max_c_pts = float(np.max(all_top_c_pts))
+
+            for name in top_constructors:
+                if name in constructor_names:
+                    idx = constructor_names.index(name)
+                    pts_array = team_pts[:, idx]
+                    if global_max_c_pts > global_min_c_pts:
+                        counts, bin_edges = np.histogram(pts_array, bins=30, range=(global_min_c_pts, global_max_c_pts))
+                        constructor_distribution_data[name] = {
+                            'counts': counts.tolist(),
+                            'bin_edges': [round(float(b), 1) for b in bin_edges]
+                        }
+                    else:
+                        constructor_distribution_data[name] = {'counts': [runs], 'bin_edges': [global_min_c_pts, global_max_c_pts]}
+
     champ_driver = driver_rows[0] if driver_rows else {'name': 'Unknown', 'team': 'Unknown'}
     champ_constructor = max(
         constructor_probabilities,
@@ -332,22 +664,49 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
     explanations = [
+        {'factor': 'Remaining calendar', 'impact': 1, 'note': f'{remaining} races and {remaining_sprints} sprints remain in the simulation.'},
+        {'factor': 'Reliability', 'impact': -1, 'note': 'Mechanical and incident risk are applied per driver with correlated engine failures.'},
+        {'factor': 'Weather variance', 'impact': 1, 'note': 'Wet-race multipliers and safety-car probability are included in each race run.'},
+        {'factor': 'Track matching & qualifying pace', 'impact': 1, 'note': 'Race pace is adjusted based on how each car concept (high speed, high downforce, or balanced) matches the circuit characteristics. A separate qualifying pace model determines starting grid positions.'},
         {
-            'factor': 'Remaining calendar',
+            'factor': '2026 engine tier adjustments',
             'impact': 1,
-            'note': f'{remaining} races and {remaining_sprints} sprints remain in the simulation.',
-        },
-        {
-            'factor': 'Reliability',
-            'impact': -1,
-            'note': 'Mechanical and incident risk are applied per driver with correlated engine failures.',
-        },
-        {
-            'factor': 'Weather variance',
-            'impact': 1,
-            'note': 'Wet-race multipliers and safety-car probability are included in each race run.',
+            'note': (
+                'All 11 teams are individually weighted by their 2026 engine situation. '
+                'Mercedes works leads (best PU, +pace, +reliability). '
+                'McLaren/Williams (Mercedes customers) carry the largest penalty — nowhere near works level. '
+                'Ferrari works is solid; Haas is behind. '
+                'Red Bull/Ford has new PU teething issues; Racing Bulls suffer further as customers. '
+                'Aston Martin (Honda) is stable mid-tier. '
+                'Alpine (own PU) and new manufacturers Audi & Cadillac face the steepest deficits.'
+            )
         },
     ]
+    if championship_is_tight:
+        explanations.append({
+            'factor': 'Tight championship — pressure racing',
+            'impact': 1,
+            'note': (
+                f'Top-3 gap is only {top3_gap_now:.0f} pts (threshold: {TIGHT_GAP_THRESHOLD:.0f} pts). '
+                'Trailing contenders receive a variance boost modelling nothing-to-lose intensity. '
+                'This mirrors the 2024 Verstappen comeback from a large deficit to a 2-pt difference.'
+            ),
+        })
+    # Comeback factor explanation — shown whenever anyone is within striking distance
+    contenders_in_range = [
+        d['name'] for d in driver_rows
+        if 0 < d['ptsGapToLeader'] <= STRIKING_DISTANCE_PTS
+    ]
+    if contenders_in_range:
+        explanations.append({
+            'factor': 'Late-season comeback factor',
+            'impact': 1,
+            'note': (
+                f"{len(contenders_in_range)} driver(s) are within {STRIKING_DISTANCE_PTS:.0f} pts of the leader "
+                f"and receive a Verstappen-2024-precedent variance boost that scales with proximity to the top. "
+                "This keeps upset probabilities realistic for compressed standings."
+            ),
+        })
 
     return {
         'ok': True,
@@ -369,6 +728,8 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
         'constructorProbabilities': constructor_probabilities,
         'constructorMedianPts': constructor_median_pts,
         'explanations': explanations,
+        'pointsDistribution': distribution_data,
+        'constructorDistribution': constructor_distribution_data,
         'winProbabilities': {name: round(float(prob), 4) for name, prob in zip(driver_names, win_probs)},
         'teamWinProbabilities': {name: round(float(prob), 4) for name, prob in zip(constructor_names, team_win_probs)},
     }
