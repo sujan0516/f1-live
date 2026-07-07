@@ -18,6 +18,7 @@ logger = logging.getLogger('f1_app')
 
 # Module-level overlay — updated by background thread
 _LOCK = threading.Lock()
+_FORCE_REFRESH = threading.Event()
 _OVERLAY: dict[str, Any] = {}
 _LAST_REFRESH: float = 0.0
 _REFRESH_INTERVAL_SECONDS = 1800.0  # 30 minutes
@@ -115,6 +116,14 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
             f"[standings_refresher] Dynamic priors updated: "
             f"{len(new_priors)} drivers, {len(new_pace)} teams."
         )
+
+        # Standings updated — immediately wake up the prediction refresher to rebuild the Monte Carlo cache
+        try:
+            from . import prediction_refresher
+            prediction_refresher.force_refresh()
+        except ImportError:
+            pass
+
     except Exception as exc:
         logger.error(f"[standings_refresher] Refresh failed: {exc}")
 
@@ -122,10 +131,12 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
 def _refresh_loop(static_boot: dict[str, Any]) -> None:
     while True:
         _do_refresh(static_boot)
-        start_t = time.time()
-        # Sleep in short bursts so we can detect system wake from sleep via time.time() jumps
-        while time.time() - start_t < _REFRESH_INTERVAL_SECONDS:
-            time.sleep(5)
+        _FORCE_REFRESH.wait(timeout=_REFRESH_INTERVAL_SECONDS)
+        _FORCE_REFRESH.clear()
+
+def force_refresh() -> None:
+    """Wake up the background thread to run immediately."""
+    _FORCE_REFRESH.set()
 
 
 def start(static_boot: dict[str, Any]) -> None:
