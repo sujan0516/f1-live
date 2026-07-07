@@ -408,6 +408,11 @@ def _simulate_race_vectorised(
 
     # Main Lap Loop
     for lap in range(1, total_laps + 1):
+        # Yield to gevent hub occasionally so we don't block web requests/health checks
+        if lap % 10 == 0:
+            import time
+            time.sleep(0.001)
+            
         # 1. Base Lap + Gaussian Noise (includes championship pressure σ)
         # Use quali grid order for the first lap to set initial positions
         lap_noise = _box_muller_normal((runs, n), rng) * (base_sigma[:, np.newaxis] + champ_sigma_mat)
@@ -608,6 +613,8 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
             driver_drift[:, d_indices] = team_upgrade_drift[:, i:i+1]
 
     for race_idx, r in enumerate(future_races):
+        import time
+        time.sleep(0.001)
         code = r.get('n', 'MIA')
         overtake = float(circuit_overtake_map.get(code, 0.60))
         sc_chance = float((r.get("safetyCarChance") if r.get("safetyCarChance") is not None else 0.35))
