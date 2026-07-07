@@ -2603,7 +2603,7 @@ ${teams.map((t, i) => {
         </div>`;
             }).join('')}
     </div>
-    <div style="font-size:9px;color:var(--muted);margin-top:8px;line-height:1.6;">50,000 simulated races · Bayesian skill + team pace + circuit modifiers + live weather (${weather.icon} ${Math.round(weather.rainChance * 100)}% rain) · ${nextName}</div>`;
+    <div style="font-size:9px;color:var(--muted);margin-top:8px;line-height:1.6;">250,000 simulated races · Bayesian skill + team pace + circuit modifiers + live weather (${weather.icon} ${Math.round(weather.rainChance * 100)}% rain) · ${nextName}</div>`;
 
             setTimeout(() => { document.querySelectorAll('.nr-bar[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; }); }, 80);
 

@@ -26,7 +26,7 @@ _REFRESH_INTERVAL_SECONDS = 1800.0  # 30 minutes — stays in sync with standing
 # No HTTP timeout pressure here, so we can afford far more than the
 # real-time cap (3 000). 15 000 gives solid accuracy on a shared free CPU
 # and typically finishes in 60–120 seconds.
-_BACKGROUND_RUNS = 15_000
+_BACKGROUND_RUNS = 250_000
 
 
 def get_cached() -> dict[str, Any]:
