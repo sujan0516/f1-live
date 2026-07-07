@@ -171,6 +171,11 @@ def api_monte_carlo() -> Any:
 
     # ── 2. Cache not ready yet — compute on-demand (fallback) ───────────────
     payload = request.json or {}
+    
+    # CRITICAL: Prevent OOM on Render free tier. Synchronous fallback should NOT run 50,000 runs 
+    # simultaneously with the background thread. Clamp fallback to 2,000 runs.
+    payload['runs'] = 2000
+
     overlay = standings_refresher.get_overlay()
     if overlay.get('DRIVER_SKILL_PRIORS'):
         base_skill = payload.get('driverSkill') or {}
