@@ -504,7 +504,7 @@ def _simulate_sprint_vectorised(
 def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     drivers = payload.get('drivers') or []
     constructors = payload.get('constructors') or []
-    runs = max(500, min(int(payload.get('runs') or 10000), 250000))
+    runs = max(500, min(int(payload.get('runs') or 10000), 50000))
     race_schedule = payload.get('raceSchedule') or []
     reliability = payload.get('reliability') or {}
     team_pace = payload.get('teamPace') or {}
