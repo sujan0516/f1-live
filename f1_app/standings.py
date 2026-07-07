@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 from .config import JOLPICA, OPENF1, CURRENT_F1_YEAR, TEAM_ORDER_DEFAULT
 from .http_client import safe_http_json
-from .utils import normalize_driver_name, canonical_team_name, normalize_driver_standings, normalize_constructors_standings, ordinal_pos, parse_iso_datetime
+from .utils import normalize_driver_name, canonical_team_name, normalize_driver_standings, normalize_constructors_standings, ordinal_pos, parse_iso_datetime, canonical_driver_name
 from .constants import DRIVER_ID_MAP, CIRCUIT_ID_MAP
 from .track_codes import normalize_track_code
 
@@ -378,36 +378,7 @@ def get_dynamic_bootstrap(static_boot: dict) -> dict:
         if not constructors:
             constructors = boot.get('FB_CONSTRUCTORS') or []
         
-        if drivers:
-            max_pts = max((d.get('pts', 0) for d in drivers), default=1)
-            max_pts = max(max_pts, 1) # prevent div by zero
-            new_priors = {}
-            for d in drivers:
-                name = d.get('name')
-                # Map full legal names to the names used in bootstrap config
-                if name == "Andrea Kimi Antonelli":
-                    name = "Kimi Antonelli"
-                pts = d.get('pts', 0)
-                skill = 0.70 + 0.28 * (pts / max_pts)
-                new_priors[name] = round(skill, 3)
-            for k, v in boot.get("DRIVER_SKILL_PRIORS", {}).items():
-                if k not in new_priors:
-                    new_priors[k] = v
-            boot["DRIVER_SKILL_PRIORS"] = new_priors
-            
-        if constructors:
-            max_pts = max((c.get('pts', 0) for c in constructors), default=1)
-            max_pts = max(max_pts, 1)
-            new_pace = {}
-            for c in constructors:
-                name = c.get('name')
-                pts = c.get('pts', 0)
-                pace = 0.60 + 0.40 * (pts / max_pts)
-                new_pace[name] = round(pace, 3)
-            for k, v in boot.get("TEAM_PACE", {}).items():
-                if k not in new_pace:
-                    new_pace[k] = v
-            boot["TEAM_PACE"] = new_pace
+
     except Exception as e:
         logger = logging.getLogger('f1_app')
         logger.error(f"Failed to compute dynamic priors: {e}")

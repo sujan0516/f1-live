@@ -5,6 +5,14 @@ from datetime import datetime, timezone
 from typing import Any, Optional, Union, List, Dict, Tuple
 from .config import TEAM_ORDER_DEFAULT, TEAM_COLORS, DRIVER_HEADSHOT_OVERRIDES
 
+# Canonical driver name overrides — maps legal/API names to display names used throughout the app
+_DRIVER_NAME_OVERRIDES: dict[str, str] = {
+    'Andrea Kimi Antonelli': 'Kimi Antonelli',
+}
+
+def canonical_driver_name(name: str) -> str:
+    """Map API/legal driver names to the canonical display name used in the app."""
+    return _DRIVER_NAME_OVERRIDES.get(name, name)
 def normalize_driver_name(name: Any) -> str:
     if not name: return 'Unknown'
     s = str(name).strip()

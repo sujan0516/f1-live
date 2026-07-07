@@ -165,11 +165,11 @@ def api_monte_carlo() -> Any:
     overlay = standings_refresher.get_overlay()
     if overlay.get('DRIVER_SKILL_PRIORS'):
         base_skill = payload.get('driverSkill') or {}
-        merged_skill = {**overlay['DRIVER_SKILL_PRIORS'], **base_skill}
+        merged_skill = {**base_skill, **overlay['DRIVER_SKILL_PRIORS']}
         payload = {**payload, 'driverSkill': merged_skill}
     if overlay.get('TEAM_PACE'):
         base_pace = payload.get('teamPace') or {}
-        merged_pace = {**overlay['TEAM_PACE'], **base_pace}
+        merged_pace = {**base_pace, **overlay['TEAM_PACE']}
         payload = {**payload, 'teamPace': merged_pace}
     # Pass dynamically-updated engine tiers; monte_carlo() falls back to
     # its hardcoded constant if this key is missing.
@@ -559,21 +559,23 @@ def api_app_health() -> Any:
     prediction_ok = True
     prediction_missing: list[str] = []
     try:
-        boot = json.loads((Path(DATA_DIR) / "bootstrap_data.json").read_text())
-        sample = monte_carlo({
-            "drivers": boot.get("FB_DRIVERS") or [],
-            "constructors": boot.get("FB_CONSTRUCTORS") or [],
-            "runs": 1000,
-            "raceSchedule": boot.get("RACE_SCHEDULE") or [],
-            "reliability": boot.get("RELIABILITY_PRIORS") or {},
-            "teamPace": boot.get("TEAM_PACE") or {},
-            "driverSkill": boot.get("DRIVER_SKILL_PRIORS") or {},
-        })
-        prediction_missing = [
-            key for key in ["ok", "champDriver", "champConstructor", "driverProbabilities", "constructorProbabilities"]
-            if key not in sample
-        ]
-        prediction_ok = bool(sample.get("ok")) and not prediction_missing
+        boot_path = Path(DATA_DIR) / "bootstrap_data.json"
+        if not boot_path.exists():
+            raise FileNotFoundError("bootstrap_data.json not found")
+        boot = json.loads(boot_path.read_text())
+        # Check structure only — do NOT run a full simulation on every health check
+        required_boot_keys = ["FB_DRIVERS", "FB_CONSTRUCTORS", "RACE_SCHEDULE", "RELIABILITY_PRIORS", "TEAM_PACE", "DRIVER_SKILL_PRIORS"]
+        prediction_missing = [k for k in required_boot_keys if not boot.get(k)]
+        prediction_ok = not prediction_missing and bool(boot.get("FB_DRIVERS"))
+        # Verify the prediction cache is warm (non-blocking)
+        from . import prediction_refresher
+        if prediction_refresher.is_ready():
+            cached = prediction_refresher.get_cached()
+            expected_keys = ["ok", "champDriver", "champConstructor", "driverProbabilities", "constructorProbabilities"]
+            missing_from_cache = [k for k in expected_keys if k not in cached]
+            if missing_from_cache:
+                prediction_missing.extend([f"cache:{k}" for k in missing_from_cache])
+                prediction_ok = False
     except Exception as e:
         prediction_ok = False
         prediction_missing = [str(e)]

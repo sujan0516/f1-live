@@ -11,7 +11,9 @@ build/
 
 # Logs
 *.log
+app.log
 livef1_stream.json
+temp_standings.json
 
 # macOS
 .DS_Store

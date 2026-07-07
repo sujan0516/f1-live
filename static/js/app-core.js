@@ -2904,7 +2904,7 @@ ${teams.map((t, i) => {
                 const MIN_ANIM_MS = 2500;
 
                 const [result] = await Promise.all([
-                    runMonteCarlo(allDrivers, allConstructors, RUNS, 2000, (completed, totalRuns) => {
+                    window.runMonteCarlo(allDrivers, allConstructors, RUNS, 2000, (completed, totalRuns) => {
                         const el = document.getElementById('mc-status');
                         if (el) el.textContent = `AGGREGATING ${totalRuns.toLocaleString()} RUNS… ${Math.round((completed / totalRuns) * 100)}%`;
                     }, dnfDriver),

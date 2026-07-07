@@ -35,10 +35,13 @@ from .config import OPENF1_API_KEY
 
 logger = logging.getLogger("f1_app.openf1_public")
 
+from .config import OPENF1_API_KEY, OPENF1, OPENF1_PUBLIC
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-PUBLIC_BASE = "https://api.openf1.org/v1"
+# Try the local proxy first for true live data, fallback to public
+PUBLIC_BASE = OPENF1
 
 # How long to cache each endpoint class (seconds)
 _TTL_SESSIONS  = 300.0   # sessions don't change mid-weekend
@@ -99,12 +102,25 @@ def _get(path: str, ttl: float = 30.0, timeout: float = 10.0) -> Optional[Any]:
         if OPENF1_API_KEY:
             headers["Authorization"] = f"Bearer {OPENF1_API_KEY}"
 
-        req = urllib.request.Request(
-            url,
-            headers=headers,
-        )
-        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        bases = [PUBLIC_BASE]
+        if PUBLIC_BASE != OPENF1_PUBLIC:
+            bases.append(OPENF1_PUBLIC)
+
+        data = None
+        for base in bases:
+            url = f"{base}{path}"
+            req = urllib.request.Request(url, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                    break
+            except urllib.error.HTTPError as exc:
+                if base == bases[-1]:
+                    raise exc
+            except urllib.error.URLError as exc:
+                if base == bases[-1]:
+                    raise exc
+
         _cache_set(url, data, ttl)
         logger.debug("openf1_public: fetched %s (%d rows)", path, len(data) if isinstance(data, list) else 1)
         return data
@@ -556,9 +572,11 @@ def build_live_qualifying_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
     ideal_lap_fmt = _format_lap(ideal_lap_raw) if ideal_lap_raw > 0 else "—"
 
     sector_colors = [
-        driver_map.get(s1_dn, {}).get("color", "#a855f7") if s1_dn else "#a855f7",
-        driver_map.get(s2_dn, {}).get("color", "#a855f7") if s2_dn else "#a855f7",
-        driver_map.get(s3_dn, {}).get("color", "#a855f7") if s3_dn else "#a855f7",
+        {
+            "s1": "purple" if s1_dn else "yellow",
+            "s2": "purple" if s2_dn else "yellow",
+            "s3": "purple" if s3_dn else "yellow",
+        }
     ]
 
     sorted_dns = sorted([dn for dn in driver_bests.keys()], key=lambda x: driver_bests[x])

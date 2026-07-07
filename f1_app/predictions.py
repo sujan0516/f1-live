@@ -64,7 +64,7 @@ ENGINE_TIER: dict[str, dict[str, float]] = {
 # to a 2-pt difference, proving compressed standings can swing dramatically.
 TIGHT_GAP_THRESHOLD: float = 30.0      # pts — if P1-P3 gap ≤ this, activate boost
 CHAMP_VARIANCE_BOOST: float = 0.06     # extra σ for contenders within striking distance
-STRIKING_DISTANCE_PTS: float = 80.0    # pts behind leader — within this = contender
+STRIKING_DISTANCE_PTS: float = 130.0    # pts behind leader — within this = contender
 COMEBACK_VARIANCE_FACTOR: float = 0.04 # Verstappen-precedent late-season swing factor
 
 # Regex: statuses that indicate a mechanical/power-unit failure (not crashes/incidents)
@@ -237,12 +237,25 @@ def build_pace_model(
         raw_prior[i] = float(np.clip(raw_prior[i] + delta, 0.01, 1.0))
 
     prior = raw_prior / (raw_prior.sum() or 1.0)
+    
+    # Reduce the impact of form. A driver shouldn't be mathematically doomed on pace
+    # just because they had a few bad races early in the season.
+    # scale it so priors still matter slightly, but form can dominate up to 65% by season end.
+    evidence_weight = (t * t * (3.0 - 2.0 * t)) * 0.65  # Max 65% weight on form
 
     flat_form = np.sqrt(form_raw)
     form = flat_form / (flat_form.sum() or 1.0)
 
     blended = prior * (1.0 - evidence_weight) + form * evidence_weight
-    return blended / (blended.sum() or 1.0)
+    pace_array = blended / (blended.sum() or 1.0)
+    
+    # DEBUG LOGGING
+    if logger.isEnabledFor(logging.DEBUG):
+        logger.debug("--- BLENDED PACE ARRAY ---")
+        for i, d in enumerate(drivers):
+            logger.debug(f"{d.get('name')}: {pace_array[i]:.4f} (pts: {d.get('pts', 0)})")
+        
+    return pace_array
 
 
 def _compute_championship_variance(
@@ -307,6 +320,7 @@ def _simulate_race_vectorised(
     champ_extra_sigma: np.ndarray | None = None,
     engine_tier: dict[str, dict[str, float]] | None = None,
     track_code: str = 'MIA',
+    season_drift: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     _tier = engine_tier if engine_tier is not None else ENGINE_TIER
     n = len(driver_names)
@@ -329,9 +343,17 @@ def _simulate_race_vectorised(
         elif track_type != 'balanced' and car_concept != 'balanced':
             concept_mult[i] += 0.005 # Mismatch: slightly slower (+0.5% time)
 
-    # Map abstract 'pace' array to base lap times in seconds
-    base_lap_time = 90.0 - (pace[np.newaxis, :] * 100.0)
+    # 20.0 gives realistic pace advantages (e.g. 0.15s/lap) so the fastest car has an edge,
+    # but the field is compressed enough that strategy, driver skill, and variance allow upsets.
+    
+    # Weekend setup variance: some weekends a car is just hooked up, others it struggles.
+    # Sampled once per run per driver, standard deviation of 0.18 seconds per lap.
+    weekend_setup_noise = _box_muller_normal((runs, n), rng) * 0.18
+    
+    base_lap_time = 90.0 - (pace[np.newaxis, :] * 20.0) + weekend_setup_noise
     base_lap_time = base_lap_time * wet_mult_mat * concept_mult[np.newaxis, :]
+    if season_drift is not None:
+        base_lap_time += season_drift
 
     # ── Qualifying vs Race Pace split ────────────────────────────────────────
     # Quali pace is slightly more erratic and rewards raw speed over consistency.
@@ -340,7 +362,9 @@ def _simulate_race_vectorised(
     grid_order = np.argsort(quali_lap, axis=1) # Initial track position
 
     overtake_σ_scale = 0.75 + 0.25 * circuit_overtake
-    base_sigma = np.where(is_wet, 0.45, 0.30) * overtake_σ_scale
+    # Increased base_sigma dramatically so race variance averages 10-15 seconds over 50 laps.
+    # This prevents the fastest car from winning 100% of the time, allowing upsets and comebacks.
+    base_sigma = np.where(is_wet, 1.85, 1.25) * overtake_σ_scale
 
     # ── Championship-pressure variance boost ────────────────────────────────
     # Add per-driver extra sigma from championship standings analysis.
@@ -522,7 +546,68 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
 
     completed_codes = {str(r.get("n") or "").upper() for r in race_schedule if r.get("done")}
     future_races = [r for r in race_schedule if (not r.get("done")) and (not r.get("canc")) and str(r.get("n") or "").upper() not in completed_codes]
-    for r in future_races:
+    
+    # ── Mid-Season Development / Upgrade Drift ──────────────────────────────────
+    # Simulates the F1 development race. For each simulation run, teams might
+    # bring a massive upgrade (gaining pace) or fail their development.
+    # Drift increases as the season goes on, up to ~0.30s standard deviation per lap.
+    team_upgrade_drift = _box_muller_normal((runs, len(constructors)), rng) * 0.30
+    
+    constructor_names = [
+        canonical_team_name(c.get('name') or c.get('team_name') or c.get('team') or f'Team {i + 1}', TEAM_ORDER_DEFAULT)
+        for i, c in enumerate(constructors)
+    ]
+    
+    # ── Physics-Based Catch-Up Logic ──────────────────────────────────────────
+    # Calculate each constructor's mean pace to find their raw lap time deficit
+    c_mean_pace = np.zeros(len(constructors))
+    for i, c_name in enumerate(constructor_names):
+        d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name]
+        if d_indices:
+            c_mean_pace[i] = np.mean(pace_array[d_indices])
+            
+    best_pace = np.max(c_mean_pace) if len(c_mean_pace) else 1.0
+    
+    team_current_pts = np.zeros(len(constructors))
+    for i, c_name in enumerate(constructor_names):
+        d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name]
+        if d_indices:
+            team_current_pts[i] = np.sum(current_pts[d_indices])
+            
+    max_team_pts = np.max(team_current_pts) if len(team_current_pts) else 1.0
+
+    for i in range(len(constructors)):
+        # Calculate how much slower this car is per lap than the leader
+        pace_deficit = best_pace - c_mean_pace[i]
+        lap_time_deficit = pace_deficit * 20.0  # since base_lap_time = 90 - pace*20
+        
+        # Top teams (high pts) can close up to 100% of their gap over the summer break.
+        resource_factor = 0.1 + 0.90 * (team_current_pts[i] / max_team_pts)
+        
+        # Resource Gating: Backmarker teams do not have the budget/wind tunnel 
+        # efficiency to pull off massive mid-season miracles. 
+        if team_current_pts[i] < max_team_pts * 0.35:
+            resource_factor = 0.0
+            
+        catchup_bias = -(lap_time_deficit * resource_factor)
+        
+        # Leader gets a tiny diminishing returns penalty (+0.02s)
+        if lap_time_deficit == 0.0:
+            catchup_bias = 0.02
+            
+        # Scale variance: Top teams have high variance (high risk/reward upgrades), backmarkers are static.
+        team_upgrade_drift[:, i] *= (0.3 + 0.7 * resource_factor)
+        team_upgrade_drift[:, i] += catchup_bias
+
+    driver_drift = np.zeros((runs, n))
+    
+
+    for i, c_name in enumerate(constructor_names):
+        d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name]
+        if d_indices:
+            driver_drift[:, d_indices] = team_upgrade_drift[:, i:i+1]
+
+    for race_idx, r in enumerate(future_races):
         code = r.get('n', 'MIA')
         overtake = float(circuit_overtake_map.get(code, 0.60))
         sc_chance = float((r.get("safetyCarChance") if r.get("safetyCarChance") is not None else 0.35))
@@ -533,12 +618,16 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
             sprint_pts = _simulate_sprint_vectorised(pace_array, driver_names, reliability, runs, rng)
             sim_pts += sprint_pts
             
+        # Apply the upgrade drift immediately to simulate a mid-season/summer break upgrade package
+        race_drift = driver_drift
+
         race_pts, _ = _simulate_race_vectorised(
             pace_array, driver_names, driver_teams, reliability,
             overtake, sc_chance, rain_chance, total_laps, runs, rng,
             champ_extra_sigma=champ_extra_sigma,
             engine_tier=active_engine_tier,
             track_code=code,
+            season_drift=race_drift,
         )
         sim_pts += race_pts
 
@@ -546,10 +635,6 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     win_counts = np.bincount(winner_idx, minlength=n)
     win_probs = win_counts / runs
     
-    constructor_names = [
-        canonical_team_name(c.get('name') or c.get('team_name') or c.get('team') or f'Team {i + 1}', TEAM_ORDER_DEFAULT)
-        for i, c in enumerate(constructors)
-    ]
     team_pts = np.zeros((runs, len(constructors)))
     for i, c_name in enumerate(constructor_names):
         d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name]

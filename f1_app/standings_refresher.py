@@ -11,6 +11,7 @@ import threading
 import time
 from typing import Any
 from .http_client import safe_http_json
+from .utils import canonical_driver_name
 from .config import JOLPICA, CURRENT_F1_YEAR
 
 logger = logging.getLogger('f1_app')
@@ -64,8 +65,7 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
                     first = driver.get('givenName', '').strip()
                     last = driver.get('familyName', '').strip()
                     name = f"{first} {last}".strip()
-                    if name == 'Andrea Kimi Antonelli':
-                        name = 'Kimi Antonelli'
+                    name = canonical_driver_name(name)
                     
                     pts = float(r.get('points', 0))
                     
@@ -84,50 +84,7 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
                     else:
                         team_ema[team] = (pts * alpha) + (team_ema[team] * (1 - alpha))
 
-        # Use EMA for priors if available, fallback to total pts
-        if drivers:
-            max_ema = max(driver_ema.values(), default=0.0)
-            max_pts = max((d.get('pts', 0) for d in drivers), default=1) or 1
-            
-            for d in drivers:
-                name = d.get('name') or ''
-                if name == 'Andrea Kimi Antonelli':
-                    name = 'Kimi Antonelli'
-                
-                if max_ema > 0 and name in driver_ema:
-                    skill = 0.70 + 0.28 * (driver_ema[name] / max_ema)
-                else:
-                    pts = d.get('pts', 0)
-                    skill = 0.70 + 0.28 * (pts / max_pts)
-                new_priors[name] = round(skill, 3)
-                
-            # Fill priors for drivers not in standings
-            for k, v in (static_boot.get('DRIVER_SKILL_PRIORS') or {}).items():
-                if k not in new_priors:
-                    new_priors[k] = v
-
-        if constructors:
-            max_team_ema = max(team_ema.values(), default=0.0)
-            max_pts = max((c.get('pts', 0) for c in constructors), default=1) or 1
-            
-            for c in constructors:
-                name = c.get('name') or ''
-                if max_team_ema > 0 and name in team_ema:
-                    pace = 0.60 + 0.40 * (team_ema[name] / max_team_ema)
-                else:
-                    pts = c.get('pts', 0)
-                    pace = 0.60 + 0.40 * (pts / max_pts)
-                new_pace[name] = round(pace, 3)
-                
-            for k, v in (static_boot.get('TEAM_PACE') or {}).items():
-                if k not in new_pace:
-                    new_pace[k] = v
-
         overlay: dict[str, Any] = {}
-        if new_priors:
-            overlay['DRIVER_SKILL_PRIORS'] = new_priors
-        if new_pace:
-            overlay['TEAM_PACE'] = new_pace
 
         # ── Dynamic engine tier update ──────────────────────────────────────────
         # Blend ENGINE_TIER priors with observed mechanical DNF rates and
