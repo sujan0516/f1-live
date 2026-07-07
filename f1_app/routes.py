@@ -24,6 +24,15 @@ from . import standings_refresher
 
 api = Blueprint("api", __name__)
 
+@api.post("/api/refresh-priors")
+def api_refresh_priors() -> Any:
+    from . import prediction_refresher
+    try:
+        prediction_refresher.force_refresh()
+        return jsonify({"ok": True})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)})
+
 @api.get("/api/routes")
 def api_routes() -> Any:
     from flask import current_app

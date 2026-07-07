@@ -1415,7 +1415,24 @@
         }
         pollDataFreshness();
         setInterval(pollDataFreshness, 120_000); // re-check every 2 min
-
+        
+        const refreshBtn = document.getElementById('refresh-priors-btn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', async () => {
+                refreshBtn.style.opacity = '0.3';
+                try {
+                    await fetch('/api/refresh-priors', { method: 'POST' });
+                    // Wait a second for the background thread to clear and re-run
+                    setTimeout(pollDataFreshness, 1500);
+                } catch (e) {
+                    console.error('Failed to refresh priors', e);
+                } finally {
+                    setTimeout(() => refreshBtn.style.opacity = '0.7', 1000);
+                }
+            });
+            refreshBtn.addEventListener('mouseenter', () => refreshBtn.style.opacity = '1');
+            refreshBtn.addEventListener('mouseleave', () => refreshBtn.style.opacity = '0.7');
+        }
         // ═══════════════════════════════════════════════════════════════
         // FEATURE: DRIVER FAVOURITES / WATCHLIST
         // ═══════════════════════════════════════════════════════════════

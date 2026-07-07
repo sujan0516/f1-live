@@ -17,6 +17,7 @@ logger = logging.getLogger('f1_app')
 
 # ── Module-level cache ───────────────────────────────────────────────────────
 _LOCK = threading.Lock()
+_FORCE_REFRESH = threading.Event()
 _CACHED_RESULT: dict[str, Any] = {}
 _LAST_REFRESH: float = 0.0
 _REFRESH_INTERVAL_SECONDS = 1800.0  # 30 minutes — stays in sync with standings
@@ -139,9 +140,14 @@ def _refresh_loop(static_boot: dict[str, Any]) -> None:
     while True:
         _do_refresh(static_boot)
         start = time.time()
-        # Sleep in short bursts so we wake quickly after a system resume
-        while time.time() - start < _REFRESH_INTERVAL_SECONDS:
-            time.sleep(10)
+        # Wait for the interval OR until forced
+        _FORCE_REFRESH.wait(timeout=_REFRESH_INTERVAL_SECONDS)
+        _FORCE_REFRESH.clear()
+
+
+def force_refresh() -> None:
+    """Wake up the background thread to run immediately."""
+    _FORCE_REFRESH.set()
 
 
 def start(static_boot: dict[str, Any]) -> None:
