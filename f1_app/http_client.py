@@ -60,76 +60,100 @@ def _get_url_lock(url: str) -> threading.Lock:
             _URL_LOCKS[url] = threading.Lock()
         return _URL_LOCKS[url]
 
+# Minimum gap between requests to the same API, so bursts (a page load fans
+# out to many endpoints) stay under the providers' rate limits:
+# Jolpica ≈ 4 req/s, OpenF1 public ≈ 3 req/s.
+_MIN_INTERVAL = {"jolpica": 0.28, "openf1": 0.36}
+_PACE_LOCKS: dict[str, threading.Lock] = {}
+_LAST_REQUEST: dict[str, float] = {}
+_MAX_RETRY_WAIT = 5.0
+
+# Last good response per URL, kept long after its TTL, served when a fetch fails.
+from .cache import SimpleCache  # noqa: E402
+STALE_CACHE = SimpleCache(max_size=3000, default_ttl=6 * 3600.0)
+
+
+def _pace(source: str) -> None:
+    gap = _MIN_INTERVAL.get(source)
+    if not gap:
+        return
+    with _URL_LOCKS_LOCK:
+        lock = _PACE_LOCKS.setdefault(source, threading.Lock())
+    with lock:
+        wait = _LAST_REQUEST.get(source, 0.0) + gap - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        _LAST_REQUEST[source] = time.time()
+
+
 def http_json(url: str, timeout: float = 8.0, use_cache: bool = True, ttl: Optional[float] = None) -> Any:
     source = source_for_url(url)
-    
-    # Fast path: check cache without lock first
-    if API_CACHE.get(f"BLOCK:{source}"):
-        cached = API_CACHE.get(url)
-        if cached is not None:
-            return cached
-        return None
     if use_cache:
         cached = API_CACHE.get(url)
         if cached is not None:
             return cached
 
     lock = _get_url_lock(url) if use_cache else None
-    
     if lock:
-        lock.acquire()
-        try:
-            # Double check inside lock
-            if API_CACHE.get(f"BLOCK:{source}"):
-                cached = API_CACHE.get(url)
-                if cached is not None:
-                    return cached
-                return None
-            cached = API_CACHE.get(url)
+        with lock:
+            cached = API_CACHE.get(url)  # another request may have just fetched it
             if cached is not None:
                 return cached
-                
             return _do_fetch(url, timeout, use_cache, ttl, source)
-        finally:
-            lock.release()
-    else:
-        return _do_fetch(url, timeout, use_cache, ttl, source)
+    return _do_fetch(url, timeout, use_cache, ttl, source)
+
+
+def _retry_after(e: urllib.error.HTTPError) -> float:
+    try:
+        return min(_MAX_RETRY_WAIT, max(0.5, float(e.headers.get("Retry-After") or 1.0)))
+    except Exception:
+        return 1.0
+
+
+def _stale(url: str, why: str) -> Any:
+    data = API_CACHE.get(url)
+    if data is None:
+        data = STALE_CACHE.get(url)
+    if data is not None:
+        logger.info("%s — serving last good copy of %s", why, url)
+    return data
+
 
 def _do_fetch(url: str, timeout: float, use_cache: bool, ttl: Optional[float], source: str) -> Any:
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        mark_source_ok(source)
-        if use_cache:
-            API_CACHE.set(url, data, ttl=ttl if ttl is not None else ttl_for_url(url))
-        return data
-    except urllib.error.HTTPError as e:
-        if e.code == 429:
-            mark_source_error(source, e, is_429=True)
-            API_CACHE.set(f"BLOCK:{source}", True, ttl=30.0)
-            cached = API_CACHE.get(url)
-            if cached is not None:
-                logger.warning("429 for %s. Serving cached response.", source)
-                return cached
-            logger.warning("429 for %s. No cache available.", source)
-            return None
-        if e.code == 404:
-            return None
-        mark_source_error(source, e)
-        logger.error("HTTP error %s fetching %s", e.code, url)
-        return None
-    except Exception as e:
-        mark_source_error(source, e)
-        cached = API_CACHE.get(url)
-        if cached is not None:
-            logger.debug("Fetch failed. Serving cached response for %s", url)
-            return cached
-        if "Connection refused" in str(e):
-            logger.debug("Fetch failed for %s: Connection refused (expected if proxy is down).", url)
-        else:
-            logger.error("Fetch failed for %s: %s", url, e)
-        return None
+    for attempt in (1, 2):
+        try:
+            _pace(source)
+            req = urllib.request.Request(url, headers={"User-Agent": "F1Dashboard/1.0 (+https://github.com/sujan0516/ham-f1-live)"})
+            with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            mark_source_ok(source)
+            if use_cache:
+                API_CACHE.set(url, data, ttl=ttl if ttl is not None else ttl_for_url(url))
+            STALE_CACHE.set(url, data)
+            return data
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                mark_source_error(source, e, is_429=True)
+                if attempt == 1:
+                    wait = _retry_after(e)
+                    logger.info("429 from %s; retrying once in %.1fs", source, wait)
+                    time.sleep(wait)
+                    continue
+                return _stale(url, f"429 from {source}")
+            if e.code == 404:
+                return None
+            mark_source_error(source, e)
+            logger.warning("HTTP %s fetching %s", e.code, url)
+            return _stale(url, f"HTTP {e.code}")
+        except Exception as e:
+            mark_source_error(source, e)
+            if "Connection refused" in str(e):
+                logger.debug("Fetch failed for %s: connection refused", url)
+            else:
+                logger.warning("Fetch failed for %s: %s", url, e)
+            return _stale(url, "Fetch failed")
+    return None
+
 
 def safe_http_json(url: str, timeout: float = 8.0, use_cache: bool = True, ttl: Optional[float] = None) -> Any:
     try:

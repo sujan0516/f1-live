@@ -34,3 +34,5 @@ temp_standings.json
 # Runtime caches written by the app
 data/schedule_cache.json
 data/*.tmp
+diagnose_output.json
+data/season_cache_*.json

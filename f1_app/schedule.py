@@ -138,7 +138,8 @@ def fetch_season_sessions(year: int | None = None, force: bool = False) -> tuple
 
     rows: list[dict[str, Any]] = []
     source = "none"
-    for base, label in ((OPENF1, "openf1-local"), (OPENF1_PUBLIC, "openf1")):
+    sources = [(OPENF1_PUBLIC, "openf1")] if OPENF1 == OPENF1_PUBLIC else [(OPENF1, "openf1-local"), (OPENF1_PUBLIC, "openf1")]
+    for base, label in sources:
         data = safe_http_json(f"{base}/sessions?year={year}", timeout=4.0, ttl=300.0)
         if _valid_openf1(data):
             rows, source = data, label

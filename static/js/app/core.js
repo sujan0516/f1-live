@@ -228,6 +228,8 @@ function findRaceCodeForSession(sess) {
             normaliseRaceText(race.f),
             normaliseRaceText(race.n),
             ...(RACE_MATCH_ALIASES[race.n] || []).map(normaliseRaceText),
+            // From the live calendar, so new or moved venues match without code changes.
+            ...[race.city, race.country, race.circuitName].map(normaliseRaceText),
         ].filter(Boolean));
         let score = 0;
         for (const alias of aliases) {

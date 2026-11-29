@@ -83,6 +83,10 @@ const TC = {
     'racing bulls': '#6692ff', alpine: '#0090ff', williams: '#37bedd', 'aston martin': '#006f62',
     haas: '#b6babd', audi: '#c0c0c0', cadillac: '#b50000'
 };
+// Colours published for the latest session (new teams, livery changes) override the defaults.
+try {
+    Object.entries(BOOT.TEAM_COLORS_LIVE || {}).forEach(([team, colour]) => { TC[team.toLowerCase()] = colour; });
+} catch (e) { /* keep defaults */ }
 function getTC(name = '') { const k = name.toLowerCase(); for (const key in TC) if (k.includes(key)) return TC[key]; return '#5a6278'; }
 
 // Data Models
@@ -120,7 +124,8 @@ function updateNextRaceCountdown() {
     const lblEl = document.getElementById('next-race-lbl');
     if (!nextRace || !countdownEl) return;
 
-    const dateStr = EVENT_DATES_2026[nextRace.n];
+    // Real race start from the live calendar; the fixed table is only a fallback.
+    const dateStr = nextRace.raceStart || EVENT_DATES_2026[nextRace.n];
     if (!dateStr) {
         countdownEl.textContent = 'TBD';
         lblEl.textContent = 'NEXT RACE';

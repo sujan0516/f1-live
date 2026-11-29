@@ -6,10 +6,27 @@ STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"
 DATA_DIR = BASE_DIR / "data"
 
-CURRENT_F1_YEAR = int(os.getenv("CURRENT_F1_YEAR", "2026"))
+def _default_season() -> int:
+    """The season to show: this year from March (openers are in March), last year before that."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    return now.year if now.month >= 3 else now.year - 1
 
-# OpenF1 historical proxy or API endpoint. Do not label cached OpenF1 data as live during paywalled sessions.
-OPENF1 = os.getenv("OPENF1_BASE_URL", "http://127.0.0.1:8080/v1")
+
+# Set CURRENT_F1_YEAR to pin a season; by default it follows the calendar.
+CURRENT_F1_YEAR = int(os.getenv("CURRENT_F1_YEAR") or _default_season())
+
+# Public OpenF1 REST endpoint — free for historical/recent data; live sessions are paywalled.
+OPENF1_PUBLIC = os.getenv("OPENF1_PUBLIC_URL", "https://api.openf1.org/v1")
+
+# Primary OpenF1 endpoint. Defaults to the public API. Set OPENF1_BASE_URL (or
+# F1_START_LOCAL_OPENF1=1) to use your own local proxy on port 8080 instead.
+_LOCAL_OPENF1 = "http://127.0.0.1:8080/v1"
+OPENF1 = os.getenv("OPENF1_BASE_URL") or (
+    _LOCAL_OPENF1
+    if os.getenv("F1_START_LOCAL_OPENF1", "0").strip().lower() in {"1", "true", "yes", "on"}
+    else OPENF1_PUBLIC
+)
 JOLPICA = "https://api.jolpi.ca/ergast/f1"
 
 SPEED_REFRESH_SECONDS = float(os.getenv("F1_SPEED_REFRESH_SECONDS", "1.0"))
@@ -29,8 +46,6 @@ OPENF1_API_KEY = os.getenv("OPENF1_API_KEY", "").strip()
 # Allow the OpenF1 public API fallback (recent/historical data only — live is paywalled).
 # livef1 is the real free live source; this flag gates the public REST API for non-live use.
 ALLOW_OPENF1_LIVE_WITHOUT_KEY = os.getenv("F1_ALLOW_OPENF1_LIVE_WITHOUT_KEY", "1").strip().lower() in {"1", "true", "yes", "on"}
-# Public OpenF1 REST endpoint — free for historical/recent data; live sessions are paywalled.
-OPENF1_PUBLIC = os.getenv("OPENF1_PUBLIC_URL", "https://api.openf1.org/v1")
 
 PIT_LANE_LOSS = 22.0
 

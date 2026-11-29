@@ -32,6 +32,22 @@ F1_DEBUG=1 python app.py   # with auto-reload and debugger (local only)
 
 Session start/end times come from OpenF1 when it has them, otherwise from the Jolpica timetable. The last good timetable is saved to `data/schedule_cache.json`, so a restart on race day still knows when sessions run.
 
+## Automatic updates
+
+Nothing season-specific needs editing by hand. Every page load (cached for 5 minutes) rebuilds the data from the live season (`f1_app/season_data.py`):
+
+| When this changes… | …the app updates |
+|---|---|
+| A race finishes | Results, standings, Last Ended panel, done flags, title maths, predictions (finished rounds are not simulated again) |
+| A round is added, moved or cancelled | Calendar, round numbers, countdown (real start time), track list. A new venue gets a track entry with its winner, laps and fastest race lap; its layout and lap record need adding by hand |
+| A driver changes team | Season row ("Racing Bulls / Red Bull"), career team list, team line-ups, driver→team map |
+| A new driver or team appears | Added to the profiles with live stats; team colours come from OpenF1 |
+| A new season starts | The season year follows the calendar (switches in March); pin it with `CURRENT_F1_YEAR` |
+
+Open pages check `/api/season-signature` every 10 minutes and reload themselves (only while the tab is in the background) when the calendar, results or team line-ups change.
+
+Season-wide data is fetched page by page: Jolpica returns at most 100 rows per request. The last good copy is saved to `data/season_cache_<year>.json` so a restart without internet still shows the latest known state.
+
 ## Project layout
 
 ```
@@ -39,6 +55,7 @@ app.py                     entry point, bootstrap cache, optional local OpenF1 l
 f1_app/
   routes.py                every HTTP endpoint
   security.py              rate limits, cooldowns, admin token
+  season_data.py           live season: calendar, results, standings, driver/team/track stats
   schedule.py              real session timetable (OpenF1 → Jolpica → disk cache)
   race_context.py          current/next/last session, isLive
   livef1_provider.py       live SignalR client (schedule-aware reconnects)
@@ -69,7 +86,8 @@ All optional.
 | `F1_ENABLE_LIVEF1` | `1` | Live SignalR client on/off |
 | `F1_LIVEF1_PRE_SESSION_MIN` / `F1_LIVEF1_POST_SESSION_MIN` | `30` / `30` | Connection window around each session |
 | `F1_LIVEF1_ALWAYS_CONNECT` | `0` | Ignore the timetable and stay connected (old behaviour) |
-| `OPENF1_BASE_URL` | `http://127.0.0.1:8080/v1` | Optional local OpenF1 proxy |
+| `CURRENT_F1_YEAR` | follows the calendar | Pin the season shown |
+| `OPENF1_BASE_URL` | public API | Point OpenF1 calls at your own proxy (or set `F1_START_LOCAL_OPENF1=1` for `127.0.0.1:8080`) |
 | `OPENF1_LOCAL_DIR` | `~/openf1` | Where `app.py` / `start_f1.sh` look for that proxy |
 | `F1_START_LOCAL_OPENF1` | `0` | Let `app.py` start the local proxy for you |
 | `F1_SPEED_REFRESH_SECONDS` / `F1_LOCATION_REFRESH_SECONDS` / `F1_HEAVY_LIVE_REFRESH_SECONDS` | `1` / `2` / `5` | Live refresh layers. Raise the heavy interval to `10` if OpenF1 returns HTTP 429 |

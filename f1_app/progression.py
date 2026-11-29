@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import JOLPICA, CURRENT_F1_YEAR, TEAM_COLORS, DATA_DIR
+from .season_data import as_payload as season_payload
 from .http_client import safe_http_json
 from .constants import CIRCUIT_ID_MAP
 
@@ -33,9 +34,7 @@ def build_points_progression() -> dict[str, Any]:
         generatedAt: 1234567890.0
       }
     """
-    results_json = safe_http_json(
-        f'{JOLPICA}/{CURRENT_F1_YEAR}/results.json?limit=500', timeout=10.0
-    )
+    results_json = season_payload('results')
     races_data = (
         ((results_json or {}).get('MRData') or {}).get('RaceTable') or {}
     ).get('Races') or []
@@ -57,7 +56,8 @@ def build_points_progression() -> dict[str, Any]:
     for race in races_data:
         circuit = (race.get('Circuit') or {}).get('circuitId', '')
         # Try to map to our track code, fall back to round number
-        code = CIRCUIT_ID_MAP.get(circuit) or f"R{race.get('round', '?')}"
+        from .season_data import track_code_for_race
+        code = track_code_for_race(race, CIRCUIT_ID_MAP) or f"R{race.get('round', '?')}"
         race_codes.append(code)
 
         results = race.get('Results') or []

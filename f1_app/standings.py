@@ -3,6 +3,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 from .config import JOLPICA, OPENF1, CURRENT_F1_YEAR, TEAM_ORDER_DEFAULT
+from .season_data import as_payload as season_payload
 from .http_client import safe_http_json
 from .utils import normalize_driver_name, canonical_team_name, normalize_driver_standings, normalize_constructors_standings, ordinal_pos, parse_iso_datetime, canonical_driver_name
 from .constants import DRIVER_ID_MAP, CIRCUIT_ID_MAP
@@ -73,7 +74,10 @@ def merge_race_schedule_from_results(
     # Codes confirmed complete by Jolpica results
     api_completed: set[str] = set()
     for race in races or []:
-        code = CIRCUIT_ID_MAP.get((race.get('Circuit') or {}).get('circuitId') or '')
+        if not race.get('Results'):
+            continue
+        from .season_data import track_code_for_race
+        code = track_code_for_race(race, CIRCUIT_ID_MAP)
         if code:
             api_completed.add(code)
 
@@ -143,9 +147,9 @@ def build_live_2026_stats_backend(payload: dict[str, Any]) -> dict[str, Any]:
     race_schedule = payload.get('raceSchedule') or []
     reliability_priors = payload.get('reliabilityPriors') or payload.get('reliability') or {}
     stand_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/driverStandings.json', timeout=7.0)
-    results_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/results.json?limit=500', timeout=7.0)
-    qual_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/qualifying.json?limit=500', timeout=7.0)
-    sprint_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/sprint.json?limit=200', timeout=7.0)
+    results_json = season_payload('results')
+    qual_json = season_payload('qualifying')
+    sprint_json = season_payload('sprint')
 
     standings = (((stand_json or {}).get('MRData') or {}).get('StandingsTable') or {}).get('StandingsLists') or []
     standings = (standings[0] or {}).get('DriverStandings') if standings else []
@@ -366,9 +370,12 @@ def get_standings_data():
     }
 
 def get_dynamic_bootstrap(static_boot: dict) -> dict:
-    import copy
     import logging
-    boot = copy.deepcopy(static_boot)
+    from .season_data import enrich_bootstrap
+    # Live calendar (incl. added rounds), standings, per-driver/team/track
+    # season stats merged into the static file. Falls back to a copy of the
+    # static data when Jolpica and the disk cache are both unavailable.
+    boot = enrich_bootstrap(static_boot)
     try:
         standings = get_standings_data()
         drivers = standings.get('liveDrivers') or []
@@ -389,7 +396,7 @@ def get_dynamic_bootstrap(static_boot: dict) -> dict:
     # it now also applies the time-based completion fallback — so races that
     # finished in the past are always marked done regardless of API delay.
     try:
-        results_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/results.json?limit=500', timeout=7.0)
+        results_json = season_payload('results')
         races = (((results_json or {}).get('MRData') or {}).get('RaceTable') or {}).get('Races') or []
         updated = merge_race_schedule_from_results(boot.get('RACE_SCHEDULE') or [], races)
         if updated:

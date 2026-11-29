@@ -510,3 +510,26 @@ setInterval(() => {
         generateTeamInsights();
     });
 }, 1800000); // 30 minutes
+
+// Pick up calendar/results/team changes in a page that stays open (a race
+// finishes, a round is added or moved, a driver changes team). Checks every
+// 10 minutes; reloads only while the tab is in the background so it never
+// interrupts someone reading.
+(function watchSeasonChanges() {
+    const loaded = BOOT.SEASON_SIGNATURE;
+    if (!loaded) return;  // static data only (offline at load): nothing to compare
+    let pendingReload = false;
+    async function check() {
+        try {
+            const res = await apiGet('/api/season-signature');
+            if (res && res.ok && res.signature && res.signature !== loaded) {
+                pendingReload = true;
+                if (document.hidden) location.reload();
+            }
+        } catch (e) { /* offline: try again next time */ }
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && pendingReload) location.reload();
+    });
+    setInterval(check, 10 * 60 * 1000);
+})();

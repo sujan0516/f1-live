@@ -146,6 +146,30 @@ def _find_last_ended_session_info(now: datetime) -> dict[str, Any] | None:
     return last
 
 
+def _session_info_from_context(sess: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Turn race_context's lastEndedSession (real timetable) into sess_info."""
+    if not sess or sess.get("synthetic") or not sess.get("dateStart"):
+        return None
+    name = str(sess.get("sessionName") or "")
+    low = name.lower()
+    if "practice" in low:
+        stype = "fp"
+    elif "qualifying" in low or "shootout" in low:
+        stype = "qualifying"
+    elif "sprint" in low:
+        stype = "sprint"
+    elif "race" in low:
+        stype = "race"
+    else:
+        return None
+    start = parse_iso_datetime(sess.get("dateStart"))
+    end = parse_iso_datetime(sess.get("dateEnd")) or start
+    if not start:
+        return None
+    return {"trackCode": normalize_track_code(sess.get("trackCode")), "sessionLabel": name,
+            "stypeKey": stype, "sessionStart": start, "sessionEnd": end, "weekendStart": start}
+
+
 def _jolpica_race_round(track_code: str) -> int | None:
     """Return the Jolpica round number for a given track code (1-indexed)."""
     codes_in_order = [
@@ -159,6 +183,17 @@ def _jolpica_race_round(track_code: str) -> int | None:
         return idx + 1
     except ValueError:
         return None
+
+
+def _season_round_payload(kind: str, key: str, round_num: int) -> dict[str, Any]:
+    try:
+        from .season_data import as_payload
+        races = ((as_payload(kind).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
+        match = [r for r in races if int(r.get("round") or 0) == int(round_num) and r.get(key)]
+        return {"MRData": {"RaceTable": {"Races": match}}}
+    except Exception:
+        logger.debug("Season data unavailable for round %s", round_num, exc_info=True)
+        return {}
 
 
 def _team_color(team_name: str) -> str:
@@ -182,6 +217,10 @@ def _build_jolpica_race_rows(track_code: str, round_num: int) -> list[dict[str, 
     """Fetch race results from Jolpica and return normalised rows."""
     url = f"{JOLPICA}/{CURRENT_F1_YEAR}/{round_num}/results.json"
     data = safe_http_json(url, timeout=8.0, ttl=300.0)
+    if not (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races"):
+        # Fall back to the full season already loaded (avoids an extra request
+        # that may be rate-limited right after a session).
+        data = _season_round_payload("results", "Results", round_num)
     races = (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
     if not races:
         return []
@@ -225,6 +264,10 @@ def _build_jolpica_sprint_rows(track_code: str, round_num: int) -> list[dict[str
     """Fetch sprint results from Jolpica and return normalised rows."""
     url = f"{JOLPICA}/{CURRENT_F1_YEAR}/{round_num}/sprint.json"
     data = safe_http_json(url, timeout=8.0, ttl=300.0)
+    if not (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races"):
+        # Fall back to the full season already loaded (avoids an extra request
+        # that may be rate-limited right after a session).
+        data = _season_round_payload("sprint", "SprintResults", round_num)
     races = (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
     if not races:
         return []
@@ -268,6 +311,10 @@ def _build_jolpica_qualifying_rows(track_code: str, round_num: int) -> list[dict
     """Fetch qualifying results from Jolpica and return normalised rows."""
     url = f"{JOLPICA}/{CURRENT_F1_YEAR}/{round_num}/qualifying.json"
     data = safe_http_json(url, timeout=8.0, ttl=300.0)
+    if not (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races"):
+        # Fall back to the full season already loaded (avoids an extra request
+        # that may be rate-limited right after a session).
+        data = _season_round_payload("qualifying", "QualifyingResults", round_num)
     races = (((data or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
     if not races:
         return []
@@ -316,7 +363,7 @@ def _driver_map(session_key: Any) -> dict[Any, dict[str, Any]]:
         team = canonical_team_name(str(d.get("team_name") or ""), TEAM_ORDER_DEFAULT)
         out[dn] = {
             "driverNumber": dn,
-            "name": d.get("full_name") or d.get("broadcast_name") or d.get("name_acronym") or f"Driver {dn}",
+            "name": _title_name(d.get("full_name") or d.get("broadcast_name") or d.get("name_acronym") or f"Driver {dn}"),
             "abbr": d.get("name_acronym") or str(dn),
             "team": team or d.get("team_name") or "Unknown",
             "teamColor": ("#" + str(d.get("team_colour")).lstrip("#")) if d.get("team_colour") else "#888888",
@@ -324,12 +371,54 @@ def _driver_map(session_key: Any) -> dict[Any, dict[str, Any]]:
     return out
 
 
+def _last_value(v: Any) -> Any:
+    """Qualifying rows hold [Q1, Q2, Q3] lists; use the last segment reached."""
+    if isinstance(v, list):
+        vals = [x for x in v if x not in (None, "")]
+        return vals[-1] if vals else None
+    return v
+
+
+def _fmt_seconds(sec: float) -> str:
+    h, rem = divmod(sec, 3600)
+    m, s = divmod(rem, 60)
+    return f"{int(h)}:{int(m):02d}:{s:06.3f}" if h else f"{int(m)}:{s:06.3f}"
+
+
 def _fmt_gap(row: dict[str, Any]) -> str:
-    for key in ("gap_to_leader", "gap", "time", "duration", "result"):
-        v = row.get(key)
-        if v not in (None, ""):
-            return str(v)
+    if row.get("dsq"):
+        return "DSQ"
+    if row.get("dns"):
+        return "DNS"
+    if row.get("dnf"):
+        return "DNF"
+    gap = _last_value(row.get("gap_to_leader"))
+    dur = _last_value(row.get("duration"))
+    is_quali = isinstance(row.get("duration"), list)
+    if is_quali:
+        return _fmt_seconds(float(dur)) if isinstance(dur, (int, float)) else "—"
+    if isinstance(gap, (int, float)):
+        if gap == 0 and isinstance(dur, (int, float)):
+            return _fmt_seconds(float(dur))
+        return f"+{gap:.3f}"
+    if gap not in (None, ""):
+        return str(gap)
+    for key in ("time", "result"):
+        if row.get(key) not in (None, ""):
+            return str(row[key])
     return "—"
+
+
+def _status(row: dict[str, Any]) -> str:
+    for flag, label in (("dsq", "DSQ"), ("dns", "DNS"), ("dnf", "DNF")):
+        if row.get(flag):
+            return label
+    return row.get("status") or "Finished"
+
+
+def _title_name(name: str) -> str:
+    # OpenF1 writes "Lando NORRIS"; show "Lando Norris".
+    return " ".join(w.capitalize() if w.isupper() and len(w) > 1 else w for w in str(name or "").split())
 
 
 def _position_value(row: dict[str, Any]) -> int:
@@ -377,7 +466,8 @@ def build_last_ended_session_result_backend() -> dict[str, Any]:
     sess = ctx.get("lastEndedSession") or ctx.get("latestRaceSession")
 
     # ── Path 1: OpenF1 proxy is live ──────────────────────────────────────────
-    if sess and sess.get("sessionKey") and not str(sess.get("sessionKey", "")).startswith("LOCAL-") and not sess.get("synthetic"):
+    # Only OpenF1 sessions have numeric keys that its endpoints understand.
+    if sess and str(sess.get("sessionKey") or "").isdigit() and not sess.get("synthetic"):
         sk = sess.get("sessionKey")
         drivers = _driver_map(sk)
         rows_raw = safe_http_json(f"{OPENF1}/session_result?session_key={sk}", timeout=8.0, ttl=120.0) or []
@@ -395,7 +485,7 @@ def build_last_ended_session_result_backend() -> dict[str, Any]:
                 "abbr": info.get("abbr") or str(dn or ""),
                 "team": info.get("team") or r.get("team_name") or "Unknown",
                 "teamColor": info.get("teamColor") or "#888888",
-                "status": r.get("classified") or r.get("status") or r.get("status_name") or "—",
+                "status": _status(r),
                 "laps": r.get("number_of_laps") or r.get("laps") or "—",
                 "time": _fmt_gap(r),
             })
@@ -422,7 +512,9 @@ def build_last_ended_session_result_backend() -> dict[str, Any]:
             }
 
     # ── Path 2: Jolpica fallback ──────────────────────────────────────────────
-    sess_info = _find_last_ended_session_info(now)
+    # Use the real last-ended session from the timetable when we have one;
+    # only fall back to estimated session times if no timetable is available.
+    sess_info = _session_info_from_context(sess) or _find_last_ended_session_info(now)
 
     if not sess_info:
         return _empty_official_payload(
@@ -433,7 +525,8 @@ def build_last_ended_session_result_backend() -> dict[str, Any]:
     track_code = sess_info["trackCode"]
     session_label = sess_info["sessionLabel"]
     stype_key = sess_info["stypeKey"]
-    round_num = _jolpica_race_round(track_code)
+    from .season_data import round_for_code
+    round_num = round_for_code(track_code) or _jolpica_race_round(track_code)
 
     # Look up the meeting name from the race context schedule
     meeting_name = f"{track_code} Grand Prix"

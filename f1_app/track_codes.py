@@ -1,6 +1,8 @@
 from typing import Optional
 
 TRACK_ALIASES = {
+    # First, so "Bahrain Grand Prix in Malaysia" (2026) maps to Malaysia, not Bahrain.
+    "MAL": ["malaysia", "kuala lumpur", "sepang"],
     "AUS": ["australia", "melbourne", "albert park"],
     "CHN": ["china", "shanghai"],
     "JPN": ["japan", "suzuka"],

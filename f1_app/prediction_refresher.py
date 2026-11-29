@@ -51,6 +51,18 @@ def is_ready() -> bool:
 
 # ── Internal helpers ─────────────────────────────────────────────────────────
 
+def _live_race_schedule(boot: dict[str, Any]) -> list[dict[str, Any]]:
+    """Real calendar with done flags, so finished races aren't simulated again."""
+    static = boot.get('RACE_SCHEDULE') or []
+    try:
+        from .season_data import calendar, load_season, merge_with_static_schedule
+        live = calendar(load_season(), boot.get('CIRCUIT_ID_MAP') or {})
+        return merge_with_static_schedule(live, static) if live else static
+    except Exception:
+        logger.debug("Live calendar unavailable for predictions", exc_info=True)
+        return static
+
+
 def _build_payload(static_boot: dict[str, Any]) -> dict[str, Any]:
     """
     Assemble the Monte Carlo payload using the latest live standings overlay
@@ -86,7 +98,7 @@ def _build_payload(static_boot: dict[str, Any]) -> dict[str, Any]:
         'drivers':      drivers,
         'constructors': constructors,
         'runs':         _BACKGROUND_RUNS,
-        'raceSchedule': boot.get('RACE_SCHEDULE') or [],
+        'raceSchedule': _live_race_schedule(boot),
         'reliability':  boot.get('RELIABILITY_PRIORS') or {},
         'teamPace':     team_pace,
         'driverSkill':  driver_skill,

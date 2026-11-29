@@ -1117,7 +1117,16 @@ const DRIVER_ID_MAP = {
     'perez': 'Sergio Pérez',
     'alonso': 'Fernando Alonso',
     'stroll': 'Lance Stroll',
+    'ryo_hirakawa': 'Ryo Hirakawa',
+    'rafael_camara': 'Rafael Camara',
 };
+// Any driver the server added or matched from live data carries its Jolpica id,
+// so new drivers are picked up without editing this table.
+try {
+    Object.entries(BOOT.DRIVER_DB || {}).forEach(([name, d]) => {
+        if (d && d.driverId && !DRIVER_ID_MAP[d.driverId]) DRIVER_ID_MAP[d.driverId] = name;
+    });
+} catch (e) { /* keep static map */ }
 
 // ═══════════════════════════════════════════════════════════════
 //  LIVE RELIABILITY — computed from actual 2026 race DNF rates

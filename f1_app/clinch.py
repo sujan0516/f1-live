@@ -174,6 +174,16 @@ def _load_current() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[di
     drivers = st.get("liveDrivers") or []
     constructors = st.get("liveConstructors") or []
     if not drivers or not constructors:
+        # Live season standings (cached) before the static file's early-season table.
+        from .season_data import canonical_team, driver_season_stats, load_season, team_season_stats
+        season = load_season()
+        if not drivers and season.get("driverStandings"):
+            drivers = [{"name": s["fullName"], "team": canonical_team(s["team"]), "pts": s["pts"]}
+                       for s in driver_season_stats(season).values() if s["pos"]]
+        if not constructors and season.get("constructorStandings"):
+            constructors = [{"name": canonical_team(s["name"]), "pts": s["pts"]}
+                            for s in team_season_stats(season).values() if s["pos"]]
+    if not drivers or not constructors:
         boot = json.loads((Path(DATA_DIR) / "bootstrap_data.json").read_text())
         drivers = drivers or boot.get("FB_DRIVERS") or []
         constructors = constructors or boot.get("FB_CONSTRUCTORS") or []

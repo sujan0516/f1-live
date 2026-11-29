@@ -5,6 +5,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from typing import Any
 from .config import OPENF1, JOLPICA, CURRENT_F1_YEAR, TEAM_ORDER_DEFAULT, OPENF1_SPEED_FETCH_TTL
+from .season_data import as_payload as season_payload
 from .http_client import safe_http_json, API_CACHE
 from .utils import (
     normalize_driver_name, canonical_team_name, latest_by_key, 
@@ -82,7 +83,7 @@ def build_live_pace_backend(payload: dict[str, Any]) -> dict[str, Any]:
     circuit_modifiers = dict(payload.get('circuitModifiers') or {})
     race_schedule = payload.get('raceSchedule') or []
     
-    qual_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/qualifying.json?limit=500', timeout=7.0)
+    qual_json = season_payload('qualifying')
     races = (((qual_json or {}).get('MRData') or {}).get('RaceTable') or {}).get('Races') or []
     
     if not races:

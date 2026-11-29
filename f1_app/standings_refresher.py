@@ -13,6 +13,7 @@ from typing import Any
 from .http_client import safe_http_json
 from .utils import canonical_driver_name
 from .config import JOLPICA, CURRENT_F1_YEAR
+from .season_data import as_payload as season_payload
 
 logger = logging.getLogger('f1_app')
 
@@ -49,7 +50,7 @@ def _do_refresh(static_boot: dict[str, Any]) -> None:
         new_pace: dict[str, float] = {}
 
         # Fetch race-by-race results for EMA momentum
-        results_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/results.json?limit=500', timeout=7.0)
+        results_json = season_payload('results')
         races = (((results_json or {}).get('MRData') or {}).get('RaceTable') or {}).get('Races') or []
 
         driver_ema: dict[str, float] = {}

@@ -49,10 +49,15 @@ def _load_bootstrap() -> dict[str, Any]:
         return {}
 
 
-def _race_sort_key(race: dict[str, Any]) -> int:
-    code = normalize_track_code(race.get("n"))
-    order = list(EVENT_DATES_2026.keys())
-    return order.index(code) if code in order else 999
+def _live_schedule(static_schedule: list[dict[str, Any]], cid_map: dict[str, str]) -> list[dict[str, Any]]:
+    """Real calendar from Jolpica (adds rounds the static file lacks, e.g. Malaysia 2026)."""
+    try:
+        from .season_data import calendar, load_season, merge_with_static_schedule
+        live = calendar(load_season(), cid_map)
+        return merge_with_static_schedule(live, static_schedule) if live else static_schedule
+    except Exception:
+        logger.debug("Live calendar unavailable", exc_info=True)
+        return static_schedule
 
 
 def _session_payload(sess: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
@@ -103,7 +108,8 @@ def _fetch_sessions() -> list[dict[str, Any]]:
 
 def get_race_context() -> dict[str, Any]:
     boot = _load_bootstrap()
-    schedule = sorted([dict(r) for r in boot.get("RACE_SCHEDULE") or []], key=_race_sort_key)
+    schedule = [dict(r) for r in _live_schedule(boot.get("RACE_SCHEDULE") or [], boot.get("CIRCUIT_ID_MAP") or {})]
+    live_done = {normalize_track_code(r.get("n")) for r in schedule if r.get("done") and r.get("round")}
     now = datetime.now(timezone.utc)
 
     sessions = _fetch_sessions()
@@ -160,6 +166,9 @@ def get_race_context() -> dict[str, Any]:
             "dateEnd": s.get("date_end"),
         })
 
+    # Rounds with published results are done even if they aren't in the static dates.
+    completed_codes |= live_done
+
     # Keep cancelled races cancelled, never counted done.
     cancelled = {normalize_track_code(r.get("n")) for r in schedule if r.get("canc")}
     completed_codes -= cancelled
@@ -207,23 +216,30 @@ def get_race_context() -> dict[str, Any]:
     total_count = len([r for r in enriched_schedule if not r.get("canc")])
 
     upcoming = next_session(sessions, now)
+    names = {normalize_track_code(r.get("n")): r.get("f") for r in enriched_schedule}
+
+    def _named(payload: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        if payload and not payload.get("meetingName"):
+            payload["meetingName"] = names.get(payload.get("trackCode"))
+        return payload
+
     _, timetable_source = fetch_season_sessions(CURRENT_F1_YEAR)
     return {
         "ok": True,
         "isLive": current_session is not None,
-        "liveSession": _session_payload(current_session),
-        "nextSession": _session_payload(upcoming),
+        "liveSession": _named(_session_payload(current_session)),
+        "nextSession": _named(_session_payload(upcoming)),
         "timetableSource": timetable_source,
         "generatedAt": time.time(),
         "nowUtc": now.isoformat().replace("+00:00", "Z"),
         "schedule": enriched_schedule,
-        "completedCodes": sorted(completed_codes, key=lambda c: list(EVENT_DATES_2026.keys()).index(c) if c in EVENT_DATES_2026 else 999),
+        "completedCodes": [normalize_track_code(r.get("n")) for r in enriched_schedule if r.get("done")],
         "doneCount": done_count,
         "totalRaces": total_count,
         "activeTrackCode": active_track,
-        "currentSession": _session_payload(current_session),
-        "lastEndedSession": _session_payload(last_ended_session) or _local_session_payload(last_completed),
-        "latestRaceSession": _session_payload(latest_race_session) or _local_session_payload(last_completed),
+        "currentSession": _named(_session_payload(current_session)),
+        "lastEndedSession": _named(_session_payload(last_ended_session) or _local_session_payload(last_completed)),
+        "latestRaceSession": _named(_session_payload(latest_race_session) or _local_session_payload(last_completed)),
         "lastCompletedRace": {"code": normalize_track_code(last_completed.get("n")), "name": last_completed.get("f")} if last_completed else None,
         "nextRace": {"code": normalize_track_code(next_race.get("n")), "name": next_race.get("f")} if next_race else None,
     }

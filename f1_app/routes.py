@@ -85,7 +85,8 @@ def api_source_health() -> Any:
     from .config import OPENF1, OPENF1_PUBLIC
 
     # Local OpenF1 proxy — optional, expected to be down unless user runs the full stack
-    local_probe = _probe(f"{OPENF1}/sessions?year=2025&limit=1", timeout=2.0)
+    from .config import _LOCAL_OPENF1
+    local_probe = _probe(f"{_LOCAL_OPENF1}/sessions?year=2025&limit=1", timeout=2.0)
     if local_probe["status"] == "error":
         # Down local proxy is expected/optional — show as "optional" not red
         local_probe["status"] = "optional"
@@ -331,8 +332,8 @@ def api_qualifying_analysis() -> Any:
     """Qualifying lap-delta analysis for the current season from Jolpica."""
     from .http_client import safe_http_json
     round_n = request.args.get("round") or "last"
-    url = f"{JOLPICA}/{CURRENT_F1_YEAR}/qualifying.json?limit=500"
-    raw = safe_http_json(url, timeout=10.0, ttl=1800.0)
+    from .season_data import as_payload
+    raw = as_payload("qualifying")  # full season (Jolpica pages at 100 rows)
     races = (((raw or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
     if not races:
         return jsonify({"ok": False, "error": "No qualifying data from Jolpica"})
@@ -751,3 +752,12 @@ def api_backtest() -> Any:
 def api_clinch_scenarios() -> Any:
     """Exact (non-simulated) title maths for the remaining rounds."""
     return jsonify(build_clinch_scenarios())
+
+
+@api.get('/api/season-signature')
+def api_season_signature() -> Any:
+    """Fingerprint of calendar/results/teams; the page reloads when it changes."""
+    from .season_data import load_season, season_signature
+    season = load_season()
+    return jsonify({"ok": True, "signature": season_signature(season), "source": season.get("source"),
+                    "fetchedAt": season.get("fetchedAt")})
