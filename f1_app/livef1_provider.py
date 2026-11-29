@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
 import threading
@@ -17,6 +16,54 @@ except Exception:
     LIVEF1_STALE_SECONDS = 12.0
 
 logger = logging.getLogger("f1_app.livef1")
+
+MIN_BACKOFF = 5.0
+MAX_BACKOFF = 120.0
+# Connect this long before a session starts and stay until this long after it ends.
+PRE_SESSION = float(os.getenv("F1_LIVEF1_PRE_SESSION_MIN", "30")) * 60
+POST_SESSION = float(os.getenv("F1_LIVEF1_POST_SESSION_MIN", "30")) * 60
+IDLE_CHECK_MAX = 15 * 60  # re-check the timetable at least every 15 min
+ALWAYS_CONNECT = os.getenv("F1_LIVEF1_ALWAYS_CONNECT", "0").strip().lower() in {"1", "true", "yes", "on"}
+_WAKE = threading.Event()
+
+
+def _sleep_or_wake(seconds: float) -> None:
+    _WAKE.wait(timeout=max(0.0, seconds))
+    _WAKE.clear()
+
+
+def wake() -> None:
+    """Interrupt an idle wait (e.g. after the timetable is refreshed)."""
+    _WAKE.set()
+
+
+def seconds_until_connect_window(now: float | None = None) -> float:
+    """0 if we should be connected now, otherwise how long to wait before re-checking."""
+    if ALWAYS_CONNECT:
+        return 0.0
+    try:
+        from .schedule import fetch_season_sessions, session_window
+        rows, _source = fetch_season_sessions()
+    except Exception as exc:  # never let schedule problems kill the thread
+        logger.debug("LiveF1 schedule check failed: %s", exc)
+        return 0.0
+    if not rows:
+        # No timetable at all: connect, but the backoff keeps it gentle.
+        return 0.0
+    now_ts = now if now is not None else time.time()
+    soonest = None
+    for r in rows:
+        start, end = session_window(r)
+        if not start or not end:
+            continue
+        s, e = start.timestamp() - PRE_SESSION, end.timestamp() + POST_SESSION
+        if s <= now_ts <= e:
+            return 0.0
+        if s > now_ts and (soonest is None or s < soonest):
+            soonest = s
+    if soonest is None:
+        return float(IDLE_CHECK_MAX)
+    return float(min(soonest - now_ts, IDLE_CHECK_MAX))
 
 LIVEF1_TOPICS = [
     "SessionInfo",
@@ -71,11 +118,13 @@ def _jsonable(value: Any) -> Any:
         try:
             return _jsonable(value.to_dict())
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
     if hasattr(value, "__dict__") and not isinstance(value, type):
         try:
             return _jsonable(vars(value))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
     return value
 
@@ -183,10 +232,26 @@ def _runner() -> None:
             _STATE["lastError"] = str(exc)
         return
 
-    backoff = 5.0  # seconds between reconnect attempts
-    max_backoff = 30.0
-
+    backoff = MIN_BACKOFF
     while True:
+        with _STATE_LOCK:
+            if not _STATE.get("enabled", True):
+                break
+
+        # Only hold a SignalR connection open around real sessions. Outside a
+        # session window the F1 feed has nothing to send, and reconnecting
+        # every 30 s all week wastes CPU and spams the log.
+        wait = seconds_until_connect_window()
+        if wait > 0:
+            with _STATE_LOCK:
+                _STATE["waitingUntil"] = _now() + wait
+            logger.info("LiveF1: no session in progress; next check in %.0f min", wait / 60)
+            _sleep_or_wake(wait)
+            continue
+        with _STATE_LOCK:
+            _STATE["waitingUntil"] = None
+
+        connected_at = _now()
         try:
             from livef1.adapters import RealF1Client  # type: ignore
 
@@ -211,22 +276,19 @@ def _runner() -> None:
 
             logger.info("LiveF1: connecting to F1 live timing stream…")
             client.run()  # blocks until stream ends or errors
-            logger.info("LiveF1: stream ended cleanly, reconnecting in %.0fs…", backoff)
-            backoff = min(backoff * 1.5, max_backoff)
-
+            logger.info("LiveF1: stream ended")
         except Exception as exc:
-            logger.warning("LiveF1 stream error: %s — reconnecting in %.0fs", exc, backoff)
+            logger.warning("LiveF1 stream error: %s", exc)
             with _STATE_LOCK:
                 _STATE["lastError"] = str(exc)
-            backoff = min(backoff * 1.5, max_backoff)
 
-        # Check if we've been asked to stop (thread marked not running externally)
+        # A connection that actually delivered data was healthy: start the
+        # backoff again from the minimum. Otherwise back off exponentially.
         with _STATE_LOCK:
-            still_enabled = _STATE.get("enabled", True)
-        if not still_enabled:
-            break
-
-        time.sleep(backoff)
+            got_data = (_STATE.get("lastDataAt") or 0) >= connected_at
+        backoff = MIN_BACKOFF if got_data else min(backoff * 2, MAX_BACKOFF)
+        logger.info("LiveF1: reconnecting in %.0fs", backoff)
+        _sleep_or_wake(backoff)
 
     with _STATE_LOCK:
         _STATE["running"] = False
@@ -267,6 +329,7 @@ def status() -> Dict[str, Any]:
             "topicsConfigured": list(_STATE.get("topics") or []),
             "topicsSeen": topics_seen,
             "recordCount": len(_STATE.get("records") or []),
+            "idleUntil": _STATE.get("waitingUntil"),
             "mode": "livef1_live" if age is not None and age <= float(LIVEF1_STALE_SECONDS) else "livef1_waiting",
         }
 
@@ -323,6 +386,7 @@ def _as_number(value: Any) -> Optional[int]:
     try:
         return int(float(str(value).strip()))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
@@ -409,6 +473,7 @@ def timing_rows() -> List[Dict[str, Any]]:
             try:
                 sector_vals.append(_value_text(sectors[idx]))
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 sector_vals.append("—")
         rows.append({
             "driverNumber": driver_no,

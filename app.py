@@ -53,7 +53,7 @@ def _get_boot() -> dict:
 def index():
     return render_template(
         "indexsp_python_backend.html",
-        bootstrap_json=json.dumps(_get_boot())
+        bootstrap=_get_boot()
     )
 
 @app.get("/indexsp_python_backend.html")
@@ -73,12 +73,12 @@ def start_openf1_services():
     logger = logging.getLogger('f1_app')
     logger.info("Starting optional local OpenF1 proxy services in the background...")
     
-    openf1_dir = os.path.expanduser("~/Downloads/openf1")
+    openf1_dir = os.path.expanduser(os.environ.get("OPENF1_LOCAL_DIR", "~/openf1"))
     venv_python = os.path.join(openf1_dir, "venv", "bin", "python")
     venv_uvicorn = os.path.join(openf1_dir, "venv", "bin", "uvicorn")
     
     env = os.environ.copy()
-    env["MONGO_CONNECTION_STRING"] = "mongodb://localhost:27017"
+    env.setdefault("MONGO_CONNECTION_STRING", "mongodb://localhost:27017")
     
     try:
         # 1. Start Live Ingestor
@@ -111,5 +111,8 @@ def start_openf1_services():
         logger.error(f"Failed to start OpenF1 services automatically: {e}")
 
 if __name__ == '__main__':
+    # Debug mode (auto-reload + interactive tracebacks) only when asked for.
+    # Never enable it on a public host: the debugger allows code execution.
+    debug = os.environ.get('F1_DEBUG', '0').strip().lower() in {'1', 'true', 'yes', 'on'}
     start_openf1_services()
-    app.run(host='127.0.0.1', port=8000, debug=True, use_reloader=True)
+    app.run(host='127.0.0.1', port=int(os.environ.get('PORT', 8000)), debug=debug, use_reloader=debug)

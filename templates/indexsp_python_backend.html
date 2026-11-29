@@ -14,12 +14,12 @@
         gtag('js', new Date());
         gtag('config', 'G-4QN1DC4Y3C');
     </script>
-    <script>window.__PY_BOOT__ = {{ bootstrap_json | safe }};</script>
+    <script>window.__PY_BOOT__ = {{ bootstrap | tojson }};</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
         href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;600&family=Barlow+Condensed:wght@300;400;600;700&display=swap"
         rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous"></script>
     <link rel="stylesheet" href="/static/css/dashboard.css?v=3">
     <script>
         window.onerror = function (msg, src, line, col, err) {
@@ -1053,7 +1053,13 @@
         </div>
     </div>
 
-    <script src="/static/js/app-core.js?v=4"></script>
+    <script src="/static/js/app/core.js?v=5"></script>
+    <script src="/static/js/app/data.js?v=5"></script>
+    <script src="/static/js/app/standings.js?v=5"></script>
+    <script src="/static/js/app/live-timing.js?v=5"></script>
+    <script src="/static/js/app/predictions.js?v=5"></script>
+    <script src="/static/js/app/sessions.js?v=5"></script>
+    <script src="/static/js/app/insights.js?v=5"></script>
 
 
     <script src="/static/js/monte-carlo.js?v=3"></script>

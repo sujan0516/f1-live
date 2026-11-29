@@ -17,6 +17,8 @@ import time
 from typing import Any
 from .http_client import safe_http_json
 from .config import OPENF1
+import logging
+logger = logging.getLogger("f1_app")
 
 LIVE_DEGRADATION_CACHE: dict[str, Any] = {
     'session_key': None,
@@ -186,6 +188,7 @@ def get_live_tyre_stats(session_key: str) -> dict[str, Any]:
                 {'x': float(tyre_age), 'y': float(dur)}
             )
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
 
     results: dict[str, Any] = {}

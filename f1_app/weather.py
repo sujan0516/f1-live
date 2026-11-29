@@ -3,6 +3,8 @@ import urllib.parse
 from datetime import datetime
 from typing import Any, Optional, Dict, Tuple
 from .http_client import safe_http_json
+import logging
+logger = logging.getLogger("f1_app")
 
 TRACK_COORDS_DEFAULT = {
     'AUS': {'lat': -37.8497, 'lon': 144.968},
@@ -65,7 +67,9 @@ def build_weather_backend(track_code: Optional[str]) -> Dict[str, Any]:
         try:
             if datetime.fromisoformat(day_str).weekday() == 6:
                 race_idx = i; break
-        except Exception: pass
+        except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
+            pass
 
     rain_series = daily.get('precipitation_probability_max') or []
     temp_series = daily.get('temperature_2m_max') or []

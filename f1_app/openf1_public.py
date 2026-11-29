@@ -134,6 +134,7 @@ def _get(path: str, ttl: float = 30.0, timeout: float = 10.0) -> Optional[Any]:
             try:
                 err_msg = json.loads(exc.read().decode("utf-8")).get("detail", "Unauthorized")
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 err_msg = "Unauthorized"
             logger.warning("openf1_public: HTTP 401 for %s - %s", path, err_msg)
             with _BACKOFF_LOCK:
@@ -158,6 +159,7 @@ def _parse_dt(value: Any) -> Optional[datetime]:
     try:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
@@ -327,6 +329,7 @@ def _float_or_none(value: Any) -> Optional[float]:
         v = float(value)
         return v if math.isfinite(v) and v > 0 else None
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
@@ -348,6 +351,7 @@ def _best_last_lap_by_driver(laps: List[Dict[str, Any]]) -> Dict[Any, Dict[str, 
         try:
             lap_number = int(float(lap.get("lap_number") or 0))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             lap_number = 0
         lap_duration = _float_or_none(lap.get("lap_duration"))
         info = by_driver.setdefault(dn, {
@@ -426,6 +430,7 @@ def build_live_timing_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
         try:
             return float(str(raw or "999").replace("+", "").strip())
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             return 999.0
 
     sorted_drivers = sorted(latest_intervals.values(), key=_gap_key)
@@ -469,6 +474,7 @@ def build_live_timing_payload(year: int = 2025) -> Optional[Dict[str, Any]]:
             dt = datetime.fromisoformat(m_date_str.replace("Z", "+00:00"))
             time_str = dt.strftime("%H:%M:%S")
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
         rc_html += f'<div class="rc-msg"><span class="rc-time">{time_str}</span> {_esc(m_text)}</div>'
 

@@ -17,7 +17,8 @@ def create_app():
 
     # Register Blueprints
     app.register_blueprint(api)
-    from .legacy import legacy_api
-    app.register_blueprint(legacy_api)
+
+    from .security import install_global_limit
+    install_global_limit(app)
 
     return app

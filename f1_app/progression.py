@@ -101,6 +101,7 @@ def build_points_progression() -> dict[str, Any]:
         schedule = boot.get('RACE_SCHEDULE') or []
         total_races = sum(1 for r in schedule if not r.get('canc'))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         total_races = 22
     remaining = max(total_races - n_races_done, 0)
     # Conservative max: 26 pts per race (25 + 1 fastest lap) + sprint races (8 pts ea)
@@ -111,6 +112,7 @@ def build_points_progression() -> dict[str, Any]:
             if r.get('sprint') and not r.get('done') and not r.get('canc')
         )
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         sprint_remaining = 0
     max_extra = remaining * max_per_race + sprint_remaining * 8
 

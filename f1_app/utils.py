@@ -4,6 +4,8 @@ import html
 from datetime import datetime, timezone
 from typing import Any, Optional, Union, List, Dict, Tuple
 from .config import TEAM_ORDER_DEFAULT, TEAM_COLORS, DRIVER_HEADSHOT_OVERRIDES
+import logging
+logger = logging.getLogger("f1_app")
 
 # Canonical driver name overrides — maps legal/API names to display names used throughout the app
 _DRIVER_NAME_OVERRIDES: dict[str, str] = {
@@ -85,6 +87,7 @@ def parse_iso_datetime(value: Any) -> Optional[datetime]:
         s = str(value).replace('Z', '+00:00')
         return datetime.fromisoformat(s)
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 def parse_iso_dt(value: Optional[str]) -> Optional[datetime]:
@@ -118,6 +121,7 @@ def parse_qual_time(t: Optional[str]) -> Optional[float]:
             return int(m)*60 + float(s)
         return float(t)
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 def latest_by_key(rows: List[Dict[str, Any]], key: str) -> Dict[Any, Dict[str, Any]]:
@@ -157,3 +161,8 @@ def normalize_constructors_standings(constructors: List[Dict[str, Any]], team_or
     for i, entry in enumerate(arr, start=1):
         entry['pos'] = i
     return arr
+
+
+def esc(s: Any) -> str:
+    """HTML-escape any value for safe interpolation into server-rendered HTML."""
+    return html.escape(str(s if s is not None else ''), quote=True)

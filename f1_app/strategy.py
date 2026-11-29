@@ -1,6 +1,8 @@
 import time
 from typing import Any
 from .tyres import build_tyre_strategy_backend, undercut_status_label
+import logging
+logger = logging.getLogger("f1_app")
 
 
 def pit_action_rank(action: str) -> int:
@@ -30,6 +32,7 @@ def priority_score_for_pit_prediction(row: dict[str, Any]) -> int:
             if l <= 2: score += 30
             elif l <= 5: score += 15
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
     return score
 

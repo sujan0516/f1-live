@@ -30,6 +30,7 @@ def build_ssl_context() -> ssl.SSLContext:
         import certifi
         return ssl.create_default_context(cafile=certifi.where())
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return ssl.create_default_context()
 
 SSL_CTX = build_ssl_context()
@@ -134,4 +135,5 @@ def safe_http_json(url: str, timeout: float = 8.0, use_cache: bool = True, ttl: 
     try:
         return http_json(url, timeout=timeout, use_cache=use_cache, ttl=ttl)
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None

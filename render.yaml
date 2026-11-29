@@ -20,6 +20,13 @@ services:
         value: "3"
       - key: PORT
         value: "8000"
-      # Optional: add your OpenAI key in Render dashboard under Environment
-      # - key: OPENAI_API_KEY
-      #   value: your_key_here
+      # Admin token for protected actions (forced re-simulation, /api/routes,
+      # backtest computation). Render generates a random value; copy it from
+      # the dashboard and run in your browser console:
+      #   localStorage.setItem('f1-admin-token', '<value>')
+      - key: F1_ADMIN_TOKEN
+        generateValue: true
+      # Whisper is the biggest RAM user on the 512MB free tier. Set to "0" to
+      # disable radio transcription if the instance runs out of memory.
+      - key: F1_ENABLE_TRANSCRIPTION
+        value: "1"

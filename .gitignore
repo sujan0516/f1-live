@@ -30,3 +30,7 @@ temp_standings.json
 
 # Whisper model cache (auto-downloaded, don't commit)
 ~/.cache/huggingface/
+
+# Runtime caches written by the app
+data/schedule_cache.json
+data/*.tmp

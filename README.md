@@ -1,83 +1,142 @@
-## Run
+# HAM — F1 2026 Live Dashboard & Championship Predictor
+
+A Flask dashboard for the 2026 Formula 1 season with:
+
+- **Live timing** during sessions (positions, gaps, tyres, race control, pit stops), with the live track map and speed traces streamed over Server-Sent Events
+- **Championship predictor**: a vectorised NumPy Monte Carlo that simulates every remaining race and sprint lap by lap (team pace, driver skill, reliability, weather, safety cars, development drift)
+- **Exact title maths** (`/api/clinch-scenarios`): who can still win, and what the leader needs at the next event
+- **Model validation** (`/api/backtest`): a walk-forward calibration backtest with Brier score and log loss against naive baselines
+- Tyre strategy and pit-window predictor, qualifying and practice analysis, weather, driver and team profiles
+- **Team-radio transcripts** using a local Whisper model (no API key needed)
+
+> 📸 _Add a screenshot here_ · 🔗 _Live demo: add your Render URL here_
+
+## Quick start
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-export OPENAI_API_KEY="your_key_here"
-python app.py
+python app.py              # http://127.0.0.1:8000
+F1_DEBUG=1 python app.py   # with auto-reload and debugger (local only)
 ```
 
-Open http://127.0.0.1:8000
+## Data sources
 
-## Live Timing Data Intervals
-
-The app uses separate refresh layers to avoid OpenF1 HTTP 429 rate-limit errors:
-
-| Layer | Interval | Endpoints |
+| Source | Used for | Notes |
 |---|---|---|
-| Speed telemetry | 1 second | `/car_data` |
-| Location telemetry | 2 seconds | `/location` |
-| Heavy live timing | 5–10 seconds | positions, intervals, stints, laps, radio, race control |
-| Weather | 5–10 minutes | open-meteo |
-| Standings | 60 seconds | Jolpica / OpenF1 championships |
+| [LiveF1](https://pypi.org/project/livef1/) (F1 SignalR feed) | Live timing during sessions | Connects only from 30 min before a session to 30 min after it |
+| [OpenF1](https://openf1.org) | Session list, laps, stints, radio, car data | Live data is paywalled; historical data is free |
+| [Jolpica](https://github.com/jolpica/jolpica-f1) (Ergast successor) | Standings, results, season timetable | Also the fallback for real session times |
+| [Open-Meteo](https://open-meteo.com) | Track weather | No key |
 
-## Environment Variables
+Session start/end times come from OpenF1 when it has them, otherwise from the Jolpica timetable. The last good timetable is saved to `data/schedule_cache.json`, so a restart on race day still knows when sessions run.
 
-```bash
-# Refresh intervals
-export F1_SPEED_REFRESH_SECONDS=1
-export F1_LOCATION_REFRESH_SECONDS=2
-export F1_HEAVY_LIVE_REFRESH_SECONDS=5
+## Project layout
 
-# Cache TTLs (must match or exceed refresh intervals)
-export F1_SPEED_FETCH_TTL=1
-export F1_LOCATION_FETCH_TTL=2
-export F1_HEAVY_FETCH_TTL=5
-export F1_WEATHER_FETCH_TTL=600
-export F1_STANDINGS_FETCH_TTL=60
-
-# Feature toggles
-export F1_ENABLE_SPEED_STREAM=1
-export F1_ENABLE_LOCATION_STREAM=1
+```
+app.py                     entry point, bootstrap cache, optional local OpenF1 launcher
+f1_app/
+  routes.py                every HTTP endpoint
+  security.py              rate limits, cooldowns, admin token
+  schedule.py              real session timetable (OpenF1 → Jolpica → disk cache)
+  race_context.py          current/next/last session, isLive
+  livef1_provider.py       live SignalR client (schedule-aware reconnects)
+  predictions.py           Monte Carlo championship model
+  prediction_refresher.py  background thread that keeps predictions warm
+  clinch.py                exact title arithmetic for the remaining rounds
+  backtest.py              walk-forward calibration backtest
+  transcription.py         local Whisper team-radio transcripts
+  timing.py, telemetry.py, tyres.py, strategy.py, practice.py, ...  feature backends
+static/js/app/*.js         front-end, split by feature (loaded in order by the template)
+scripts/backtest.py        generate backtest reports from the command line
+tests/                     pytest suite (runs without a server or network)
 ```
 
-If OpenF1 is returning 429 errors, increase the heavy interval:
+## Configuration
 
-```bash
-export F1_HEAVY_LIVE_REFRESH_SECONDS=10
-export F1_HEAVY_FETCH_TTL=10
+All optional.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `F1_DEBUG` | `0` | Flask debug + reloader. Never enable on a public host |
+| `F1_ADMIN_TOKEN` | _(unset)_ | Unlocks protected actions (below). With no token set, only requests from localhost count as admin |
+| `F1_API_RATE_LIMIT_PER_MIN` | `240` | Per-IP cap across all `/api/*` routes |
+| `F1_ENABLE_TRANSCRIPTION` | `1` | Turn radio transcription off to save RAM |
+| `LOCAL_TRANSCRIBE_MODEL` | `base.en` | Whisper model (`tiny.en` is faster/lighter, `small.en` more accurate). Loaded on first use only |
+| `F1_RADIO_ALLOWED_HOSTS` | `livetiming.formula1.com,api.openf1.org` | Hosts that radio audio may be downloaded from |
+| `F1_MAX_RADIO_BYTES` | `5242880` | Max audio download size |
+| `F1_ENABLE_LIVEF1` | `1` | Live SignalR client on/off |
+| `F1_LIVEF1_PRE_SESSION_MIN` / `F1_LIVEF1_POST_SESSION_MIN` | `30` / `30` | Connection window around each session |
+| `F1_LIVEF1_ALWAYS_CONNECT` | `0` | Ignore the timetable and stay connected (old behaviour) |
+| `OPENF1_BASE_URL` | `http://127.0.0.1:8080/v1` | Optional local OpenF1 proxy |
+| `OPENF1_LOCAL_DIR` | `~/openf1` | Where `app.py` / `start_f1.sh` look for that proxy |
+| `F1_START_LOCAL_OPENF1` | `0` | Let `app.py` start the local proxy for you |
+| `F1_SPEED_REFRESH_SECONDS` / `F1_LOCATION_REFRESH_SECONDS` / `F1_HEAVY_LIVE_REFRESH_SECONDS` | `1` / `2` / `5` | Live refresh layers. Raise the heavy interval to `10` if OpenF1 returns HTTP 429 |
+| `F1_*_FETCH_TTL` | match the intervals | Cache TTLs; must be ≥ the matching refresh interval |
+
+### Protected actions
+
+The app is designed to sit on a public URL, so the expensive actions are limited:
+
+| Action | Public visitors | Admin |
+|---|---|---|
+| Refresh priors / update bios buttons | Shared cooldown (5 / 10 min) | Any time |
+| `POST /api/monte-carlo?fresh=1` (forced re-simulation) | Served from cache | Runs fresh |
+| `POST /api/transcribe-radio` | 6 per minute per IP, one transcript at a time, official F1 radio URLs only | Same, plus `force` |
+| `GET /api/backtest` | Cached reports only | Can compute |
+| `GET /api/routes` | 403 | Allowed |
+
+To act as admin from the browser, set the token once in the dev-tools console:
+
+```js
+localStorage.setItem('f1-admin-token', '<your F1_ADMIN_TOKEN>')
 ```
 
-## Radio transcription
+## The prediction model and how it's validated
 
-The live timing radio panel now includes a `Transcript` button.
+`predictions.py` simulates every remaining race lap by lap for thousands of runs at once (NumPy arrays of shape `runs × drivers`). Each run samples weekend setup form, wet races, safety cars, reliability failures and team development drift. Championship probabilities are the share of runs each driver wins.
 
-- The browser sends the selected OpenF1 radio clip URL to the Python backend.
-- The Python backend downloads the audio clip.
-- The backend sends the clip to OpenAI's audio transcription API.
-- The transcript is cached in memory by audio URL for faster repeat loads.
+The variance settings were first tuned by eye, so `backtest.py` checks them against reality:
 
-Optional environment variables:
-
-- `OPENAI_API_KEY` required for transcription
-- `OPENAI_TRANSCRIBE_MODEL` optional, defaults to `gpt-4o-mini-transcribe`
-
-If no API key is configured, the UI will show a backend configuration error instead of silently failing.
-
-
-## Local radio transcription
-
-This build does not require an OpenAI API key for radio transcripts. It uses a local `faster-whisper` model on your machine.
-
-Notes:
-- The first transcript request downloads the Whisper model once.
-- Default model: `base.en`
-- You can change it with `LOCAL_TRANSCRIBE_MODEL`, for example `small.en` for better accuracy or `tiny.en` for faster CPU performance.
-
-Example:
+1. For a finished season, after each round, give the model the real standings and the real remaining calendar.
+2. Record the title probability it gives every driver.
+3. Score those forecasts against the real champion with the **Brier score** and **log loss**, and compare with two baselines: "the current leader wins" and "probability ∝ points² among drivers still in contention".
+4. Show a **reliability table**: forecasts grouped by predicted probability, with how often they came true.
 
 ```bash
-export LOCAL_TRANSCRIBE_MODEL=small.en
-python app.py
+python scripts/backtest.py --year 2024 --year 2025 --runs 2000
 ```
+
+This writes `data/backtest_<year>_<runs>.json`, which `GET /api/backtest?year=2025&runs=2000` then serves.
+
+Caveats: the pace and engine priors are tuned for 2026, so past seasons mainly test the standings and variance logic. One season is one outcome from about 24 correlated forecasts, so compare several seasons before drawing conclusions.
+
+Late in a season, `/api/clinch-scenarios` gives the exact answer instead: who is still mathematically alive, and for each finishing position of the leader at the next event, which rival results end the title fight.
+
+## Deploying
+
+`render.yaml` and `Dockerfile` deploy to Render's free tier (512 MB RAM, one gevent worker, so the in-memory rate limits and caches are shared by every request). Render generates `F1_ADMIN_TOKEN` automatically; copy it from the dashboard. If the instance runs out of memory, set `F1_ENABLE_TRANSCRIPTION=0` first.
+
+To share the project, use `git archive` so the virtualenv and caches stay out:
+
+```bash
+git archive --format=zip -o ham.zip HEAD
+```
+
+## Tests
+
+```bash
+pip install pytest
+python -m pytest -q tests/
+```
+
+The suite uses Flask's test client and doesn't need a running server. Tests that would touch the network work offline too.
+
+## Optional: local OpenF1 stack
+
+`start_f1.sh` starts a local OpenF1 ingestor and query API (from `OPENF1_LOCAL_DIR`) on port 8080, then the dashboard. The dashboard works without it.
+
+## Credits
+
+Track SVGs: see `static/tracks/ATTRIBUTION_TRACK_SVGS.txt`. This project isn't affiliated with Formula 1. F1 data belongs to its respective owners.

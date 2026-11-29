@@ -821,7 +821,7 @@
                 return `<div style="margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">
                     <span style="color:${w1 && v1 !== v2 ? '#c084fc' : 'var(--text)'};">${v1.toLocaleString()}</span>
-                    <span>${s.label}</span>
+                    <span>${escHtml(s.label)}</span>
                     <span style="color:${w2 && v1 !== v2 ? '#c084fc' : 'var(--text)'};">${v2.toLocaleString()}</span>
                 </div>
                 <div style="display:flex;gap:4px;align-items:center;">
@@ -1298,7 +1298,7 @@
                 <div style="margin-top:10px;font-size:9px;color:var(--muted);text-align:right;">Source: ${w.source === 'live' ? 'Open-Meteo live forecast' : 'Fallback estimate'}</div>`;
                 stamp('weather');
             } catch (e) {
-                document.getElementById('weather-content').innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>WEATHER UNAVAILABLE</div><div class="ai-txt"><p>${e.message}</p></div></div>`;
+                document.getElementById('weather-content').innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>WEATHER UNAVAILABLE</div><div class="ai-txt"><p>${escHtml(e.message)}</p></div></div>`;
             }
         }
 
@@ -1421,7 +1421,13 @@
             refreshBtn.addEventListener('click', async () => {
                 refreshBtn.style.opacity = '0.3';
                 try {
-                    await fetch('/api/refresh-priors', { method: 'POST' });
+                    const res = await fetch('/api/refresh-priors', { method: 'POST', headers: adminHeaders() });
+                    const data = await res.json().catch(() => ({}));
+                    if (data && data.ok === false && data.error) {
+                        refreshBtn.title = data.error;   // e.g. cooldown message
+                    } else {
+                        refreshBtn.title = 'Force Refresh Priors';
+                    }
                     // Wait a second for the background thread to clear and re-run
                     setTimeout(pollDataFreshness, 1500);
                 } catch (e) {
@@ -1530,9 +1536,9 @@
                             <div class="constructor-split-d2" style="flex:${d2pct};background:${col};"></div>
                         </div>
                         <div style="display:flex;justify-content:space-between;font-size:10px;">
-                            <span>${d1.name ? d1.name.split(' ').pop() : '—'} <strong>${d1.pts || 0}</strong></span>
+                            <span>${escHtml(d1.name ? d1.name.split(' ').pop() : '—')} <strong>${d1.pts || 0}</strong></span>
                             <span style="color:var(--muted);font-size:9px;">DRIVER SPLIT</span>
-                            <span><strong>${d2.pts || 0}</strong> ${d2.name ? d2.name.split(' ').pop() : '—'}</span>
+                            <span><strong>${d2.pts || 0}</strong> ${escHtml(d2.name ? d2.name.split(' ').pop() : '—')}</span>
                         </div>
                         <div style="margin-top:6px;height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
                             <div style="height:100%;width:${pct}%;background:${col};transition:width 0.8s;border-radius:2px;"></div>
@@ -1544,7 +1550,7 @@
                 const stamp = document.getElementById('lu-constructors');
                 if (stamp) stamp.textContent = new Date().toLocaleTimeString();
             } catch (e) {
-                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${e.message}</p></div></div>`;
+                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${escHtml(e.message)}</p></div></div>`;
             }
         }
 
@@ -1573,8 +1579,8 @@
                                 <div style="font-size:9px;color:var(--muted);letter-spacing:1px;">vs TEAMMATE</div>
                             </div>
                             <div style="flex:1;">
-                                <div style="font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:${col};">${r.flag} ${r.name}</div>
-                                <div style="font-size:9px;color:var(--muted);margin-bottom:8px;">#${r.number || '?'} · ${r.team}</div>
+                                <div style="font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:${col};">${escHtml(r.flag)} ${escHtml(r.name)}</div>
+                                <div style="font-size:9px;color:var(--muted);margin-bottom:8px;">#${r.number || '?'} · ${escHtml(r.team)}</div>
                                 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
                                     <div style="background:rgba(255,255,255,0.04);border-radius:5px;padding:5px;">
                                         <div style="font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;">${r.pts}</div>
@@ -1606,7 +1612,7 @@
                 const stamp = document.getElementById('lu-rookies');
                 if (stamp) stamp.textContent = new Date().toLocaleTimeString();
             } catch (e) {
-                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${e.message}</p></div></div>`;
+                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${escHtml(e.message)}</p></div></div>`;
             }
         }
 
@@ -1633,7 +1639,7 @@
                     const sign = s.avgDelta === 0 ? 'POLE' : `+${s.avgDelta.toFixed(3)}s`;
                     return `<div class="quali-delta-bar">
                         <span style="font-size:9px;color:var(--muted);width:18px;">${i + 1}</span>
-                        <span class="quali-delta-name" style="color:${col};">${s.name}</span>
+                        <span class="quali-delta-name" style="color:${col};">${escHtml(s.name)}</span>
                         <div class="quali-delta-track">
                             <div class="quali-delta-fill" style="width:${pct}%;background:${col};"></div>
                         </div>
@@ -1651,7 +1657,7 @@
                 const stamp = document.getElementById('lu-quali-pace');
                 if (stamp) stamp.textContent = new Date().toLocaleTimeString();
             } catch (e) {
-                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${e.message}</p></div></div>`;
+                box.innerHTML = `<div class="ai-box"><div class="ai-box-hdr"><div class="ai-dot">!</div>ERROR</div><div class="ai-txt"><p>${escHtml(e.message)}</p></div></div>`;
             }
         }
 

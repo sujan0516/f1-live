@@ -173,6 +173,7 @@ def build_live_pitstops_backend() -> dict[str, Any]:
             try:
                 duration_f = float(duration)
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 continue
             if duration_f <= 0 or duration_f > 120:
                 continue

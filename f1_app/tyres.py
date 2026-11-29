@@ -20,6 +20,8 @@ from .sessions import latest_race_session_backend, infer_total_laps
 from .utils import normalize_driver_name, canonical_team_name, latest_by_key, TEAM_ORDER_DEFAULT
 from .weather import build_weather_backend
 from .tyre_regression import get_live_tyre_stats
+import logging
+logger = logging.getLogger("f1_app")
 
 def get_deg_rate(compound: str) -> float:
     return TYRE_DEG_RATE.get(str(compound).upper(), 0.025)
@@ -30,6 +32,7 @@ def calculate_current_stint_age(stint: dict, current_lap: int) -> int:
     try:
         age_at_start = int(float(stint.get("tyre_age_at_start") or 0))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         age_at_start = 0
     try:
         lap_start = int(float(
@@ -39,6 +42,7 @@ def calculate_current_stint_age(stint: dict, current_lap: int) -> int:
             or current_lap
         ))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         lap_start = current_lap
     return max(0, age_at_start + max(0, int(current_lap) - lap_start))
 
@@ -176,6 +180,7 @@ def load_bootstrap_data() -> dict[str, Any]:
     try:
         return json.loads((Path(DATA_DIR) / "bootstrap_data.json").read_text())
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return {}
 
 
@@ -201,6 +206,7 @@ def current_driver_team(stats: dict[str, Any]) -> str:
             if int(season.get("year") or 0) == 2026 and season.get("team"):
                 return str(season.get("team"))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             continue
     if seasons and isinstance(seasons[0], dict) and seasons[0].get("team"):
         return str(seasons[0].get("team"))
@@ -349,6 +355,7 @@ def build_tyre_strategy_backend(track_code: str = "MIA", simulate_rain: bool = F
         try:
             current_lap = max(current_lap, int(float(lap.get('lap_number') or 1)))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
 
     # Compute actual live degradation slopes via linear regression
@@ -365,12 +372,15 @@ def build_tyre_strategy_backend(track_code: str = "MIA", simulate_rain: bool = F
         try:
             current_lap_for_driver = int(float(driver_latest_lap.get('lap_number') or current_lap or 1))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             current_lap_for_driver = current_lap or 1
         stint_age = calculate_current_stint_age(stint, current_lap_for_driver)
         gap_ahead = interval.get('gap_to_car_ahead')
         if isinstance(gap_ahead, str) and gap_ahead.lower() == 'leader': gap_ahead = 0.0
         try: gap_ahead = float(str(gap_ahead).replace('+', '').strip())
-        except Exception: gap_ahead = None
+        except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
+            gap_ahead = None
         next_c = choose_next_compound(compound, rain_pct, stint_age, track_wear)
         pit_win = estimate_pit_window(compound, stint_age, track_wear, live_stats)
         if not is_live:

@@ -6,10 +6,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .config import DATA_DIR, OPENF1, CURRENT_F1_YEAR
-from .http_client import safe_http_json
+from .config import DATA_DIR, CURRENT_F1_YEAR
+from .schedule import fetch_season_sessions, next_session
 from .track_codes import normalize_track_code, get_track_code_from_session
 from .utils import parse_iso_datetime
+import logging
+logger = logging.getLogger("f1_app")
 
 # Static fallback dates are used only when the live session API has no useful data.
 # They prevent the UI from getting stuck on bootstrap_data.json after a race weekend ends.
@@ -43,6 +45,7 @@ def _load_bootstrap() -> dict[str, Any]:
     try:
         return json.loads((Path(DATA_DIR) / "bootstrap_data.json").read_text())
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return {}
 
 
@@ -63,7 +66,8 @@ def _session_payload(sess: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]
         "meetingName": sess.get("meeting_name") or sess.get("meeting_official_name"),
         "dateStart": sess.get("date_start"),
         "dateEnd": sess.get("date_end"),
-        "source": "openf1",
+        "source": sess.get("source") or "openf1",
+        "endEstimated": bool(sess.get("end_estimated")),
         "synthetic": False,
     }
 
@@ -93,9 +97,8 @@ def _local_session_payload(race: Optional[dict[str, Any]]) -> Optional[dict[str,
 
 
 def _fetch_sessions() -> list[dict[str, Any]]:
-    url = f"{OPENF1}/sessions?year={CURRENT_F1_YEAR}"
-    rows = safe_http_json(url, timeout=5.0, ttl=60.0) or []
-    return rows if isinstance(rows, list) else []
+    rows, _ = fetch_season_sessions(CURRENT_F1_YEAR)
+    return rows
 
 
 def get_race_context() -> dict[str, Any]:
@@ -136,11 +139,26 @@ def get_race_context() -> dict[str, Any]:
         if "race" in name and end and end < now:
             completed_codes.add(get_track_code_from_session(sess))
 
-    # Fallback static rollover. This keeps the app moving even when OpenF1 is empty or delayed.
+    # Fallback static rollover, only for weekends we have no real race time for.
+    # This keeps the app moving even when every schedule source is down.
+    codes_with_real_race = {
+        get_track_code_from_session(s) for s in sessions
+        if "race" == str(s.get("session_name") or "").lower()
+    }
     for code, (_, end_raw) in EVENT_DATES_2026.items():
+        if code in codes_with_real_race:
+            continue
         end = parse_iso_datetime(end_raw)
         if end and end < now:
             completed_codes.add(code)
+
+    sessions_by_code: dict[str, list[dict[str, Any]]] = {}
+    for s in sessions:
+        sessions_by_code.setdefault(get_track_code_from_session(s), []).append({
+            "name": s.get("session_name"),
+            "dateStart": s.get("date_start"),
+            "dateEnd": s.get("date_end"),
+        })
 
     # Keep cancelled races cancelled, never counted done.
     cancelled = {normalize_track_code(r.get("n")) for r in schedule if r.get("canc")}
@@ -154,6 +172,11 @@ def get_race_context() -> dict[str, Any]:
         code = normalize_track_code(race.get("n"))
         item = dict(race)
         start_raw, end_raw = EVENT_DATES_2026.get(code, (None, None))
+        real = sorted(sessions_by_code.get(code) or [], key=lambda s: s.get("dateStart") or "")
+        if real:
+            item["sessions"] = real
+            start_raw = real[0].get("dateStart") or start_raw
+            end_raw = real[-1].get("dateEnd") or end_raw
         item["dateStart"] = start_raw
         item["dateEnd"] = end_raw
         item.pop("next", None)
@@ -183,8 +206,14 @@ def get_race_context() -> dict[str, Any]:
     done_count = len([r for r in enriched_schedule if r.get("done")])
     total_count = len([r for r in enriched_schedule if not r.get("canc")])
 
+    upcoming = next_session(sessions, now)
+    _, timetable_source = fetch_season_sessions(CURRENT_F1_YEAR)
     return {
         "ok": True,
+        "isLive": current_session is not None,
+        "liveSession": _session_payload(current_session),
+        "nextSession": _session_payload(upcoming),
+        "timetableSource": timetable_source,
         "generatedAt": time.time(),
         "nowUtc": now.isoformat().replace("+00:00", "Z"),
         "schedule": enriched_schedule,

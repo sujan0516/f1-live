@@ -23,6 +23,10 @@ TRACK_ALIASES = {
     "LVS": ["las vegas", "vegas", "lvg"],
     "QAT": ["qatar", "lusail", "losail"],
     "ABU": ["abu dhabi", "yas marina"],
+    # Venues not on the 2026 calendar but needed for historical backtests.
+    "BAH": ["bahrain", "sakhir"],
+    "SAU": ["saudi", "jeddah"],
+    "IMO": ["emilia", "imola"],
 }
 
 def normalize_track_code(value: Optional[str]) -> str:

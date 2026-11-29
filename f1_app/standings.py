@@ -54,6 +54,7 @@ def _time_based_completed_codes(schedule: list[dict[str, Any]]) -> set[str]:
             if end_dt < now:
                 out.add(code)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
     return out
 

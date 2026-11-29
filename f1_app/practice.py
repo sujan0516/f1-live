@@ -13,6 +13,8 @@ from .track_codes import get_track_code_from_session
 from . import livef1_provider
 from . import openf1_public
 from . import multiviewer_provider
+import logging
+logger = logging.getLogger("f1_app")
 
 
 def parse_iso_datetime(value: Any) -> datetime | None:
@@ -21,6 +23,7 @@ def parse_iso_datetime(value: Any) -> datetime | None:
     try:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
@@ -91,6 +94,7 @@ def lap_time_to_float(value: Any) -> float | None:
         if math.isfinite(v) and v > 0:
             return v
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         pass
     return None
 
@@ -127,6 +131,7 @@ def best_and_last_lap_by_driver(laps: list[dict[str, Any]]) -> dict[Any, dict[st
         try:
             lap_number = int(float(lap.get("lap_number") or 0))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             lap_number = 0
         lap_duration = lap_time_to_float(lap.get("lap_duration"))
         info = by_driver.setdefault(dn, {

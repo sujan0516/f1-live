@@ -11,7 +11,19 @@
                     teamPace: TEAM_PACE,
                     driverSkill: DRIVER_SKILL,
                 };
-                const result = await apiPost('/api/monte-carlo', payload);
+                // The server allows one on-demand simulation at a time and answers
+                // 503 "still being computed" while one is running; wait and retry.
+                let result;
+                for (let attempt = 0; ; attempt++) {
+                    try {
+                        result = await apiPost('/api/monte-carlo', payload);
+                        break;
+                    } catch (err) {
+                        const busy = /still being computed/i.test(err && err.message || '');
+                        if (!busy || attempt >= 5) throw err;
+                        await new Promise(r => setTimeout(r, 4000));
+                    }
+                }
                 if (typeof onProgress === 'function') onProgress(runs, runs);
                 return result;
             };

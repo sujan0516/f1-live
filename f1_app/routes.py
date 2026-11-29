@@ -21,12 +21,27 @@ from .predictions import monte_carlo
 from .progression import build_points_progression
 from .config import HEAVY_LIVE_REFRESH_SECONDS, SPEED_REFRESH_SECONDS, OPENF1_HEAVY_FETCH_TTL, LOCATION_REFRESH_SECONDS, DATA_DIR, JOLPICA, CURRENT_F1_YEAR, TEAM_COLORS
 from . import standings_refresher
+from .security import rate_limit, global_cooldown, is_admin, require_admin
+import threading
+import logging
+logger = logging.getLogger("f1_app")
 
 api = Blueprint("api", __name__)
 
+# Only one synchronous Monte Carlo fallback may run at a time (RAM on free tier).
+_MC_FALLBACK_LOCK = threading.Lock()
+
 @api.post("/api/refresh-priors")
+@rate_limit(3, 60)
 def api_refresh_priors() -> Any:
-    from . import standings_refresher
+    # Anyone may click the button, but the refresh itself runs at most once
+    # every 5 minutes across all visitors (admins can bypass).
+    if not is_admin():
+        ok, remaining = global_cooldown("refresh-priors", 300)
+        if not ok:
+            return jsonify({"ok": False, "cooldown": True,
+                            "error": f"Priors were refreshed recently. Try again in {int(remaining)}s.",
+                            "retryAfterSeconds": int(remaining)})
     try:
         standings_refresher.force_refresh()
         return jsonify({"ok": True})
@@ -34,6 +49,7 @@ def api_refresh_priors() -> Any:
         return jsonify({"ok": False, "error": str(e)})
 
 @api.get("/api/routes")
+@require_admin
 def api_routes() -> Any:
     from flask import current_app
     routes = []
@@ -48,6 +64,7 @@ def api_source_health() -> Any:
         import certifi
         _ssl = ssl.create_default_context(cafile=certifi.where())
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         _ssl = ssl.create_default_context()
 
     def _probe(url: str, timeout: float = 4.0) -> dict:
@@ -158,11 +175,13 @@ def api_live_pitstops() -> Any:
     return jsonify(build_live_pitstops_backend())
 
 @api.post("/api/monte-carlo")
+@rate_limit(20, 60)
 def api_monte_carlo() -> Any:
     from . import prediction_refresher
 
     # ── 1. Serve from background cache if ready (instant response) ──────────
-    force_fresh = str(request.args.get('fresh') or '').lower() in {'1', 'true'}
+    # ?fresh=1 forces a new synchronous simulation; only admins may do that.
+    force_fresh = str(request.args.get('fresh') or '').lower() in {'1', 'true'} and is_admin()
     if not force_fresh and prediction_refresher.is_ready():
         cached = prediction_refresher.get_cached()
         cached['servedFromCache'] = True
@@ -189,7 +208,16 @@ def api_monte_carlo() -> Any:
     # its hardcoded constant if this key is missing.
     if overlay.get('ENGINE_TIER'):
         payload = {**payload, 'ENGINE_TIER': overlay['ENGINE_TIER']}
-    result = monte_carlo(payload)
+    if not _MC_FALLBACK_LOCK.acquire(blocking=False):
+        resp = jsonify({"ok": False, "warmingUp": True,
+                        "error": "Predictions are still being computed. Retry in a few seconds."})
+        resp.status_code = 503
+        resp.headers["Retry-After"] = "5"
+        return resp
+    try:
+        result = monte_carlo(payload)
+    finally:
+        _MC_FALLBACK_LOCK.release()
     result['priorsAgeSeconds'] = round(standings_refresher.get_last_refresh_age(), 0)
     result['servedFromCache'] = False
     return jsonify(result)
@@ -284,7 +312,7 @@ def api_h2h_telemetry() -> Any:
     d2 = str(request.args.get("d2") or "")
     if not d1 or not d2:
         return jsonify({"ok": False, "error": "d1 and d2 query params required"})
-    from .legacy import build_telemetry_h2h_backend
+    from .live_race import build_telemetry_h2h_backend
     return jsonify(build_telemetry_h2h_backend(d1, d2))
 
 @api.get("/api/points-progression")
@@ -328,6 +356,7 @@ def api_qualifying_analysis() -> Any:
                             return float(parts[0]) * 60 + float(parts[1])
                         return float(parts[0])
                     except Exception:
+                        logger.debug("Suppressed error in %s", __name__, exc_info=True)
                         pass
             return None
 
@@ -437,6 +466,7 @@ def api_rookie_tracker() -> Any:
         boot = _json.loads((DATA_DIR / "bootstrap_data.json").read_text())
         driver_db = boot.get("DRIVER_DB") or {}
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         driver_db = {}
 
     rookies = []
@@ -608,3 +638,116 @@ def api_app_health() -> Any:
         "checks": checks,
         "generatedAt": time.time(),
     })
+
+
+# ── Routes moved from the old legacy.py blueprint ────────────────────────────
+from .team_analysis import CIRCUIT_TECH_BRIEFS, calculate_driver_radar, build_team_analysis  # noqa: E402
+from .live_race import build_live_race_prediction_backend  # noqa: E402
+from .headshots import build_driver_headshots  # noqa: E402
+from .bio_updates import run_bio_update  # noqa: E402
+from .bios import load_dynamic_bios  # noqa: E402
+from .sessions import latest_race_session_backend  # noqa: E402
+from .transcription import transcribe_audio_url  # noqa: E402
+from .backtest import run_backtest  # noqa: E402
+from .clinch import build_clinch_scenarios  # noqa: E402
+
+
+@api.get('/api/circuit-brief')
+def api_circuit_brief() -> Any:
+    name = request.args.get('name', 'BAH')
+    brief = CIRCUIT_TECH_BRIEFS.get(name, CIRCUIT_TECH_BRIEFS.get('BAH'))
+    return jsonify({'ok': True, 'brief': brief})
+
+
+@api.get('/api/driver-radar')
+def api_driver_radar() -> Any:
+    d1 = request.args.get('d1', '')
+    d2 = request.args.get('d2', '')
+    return jsonify({
+        'ok': True,
+        'radar1': calculate_driver_radar(d1),
+        'radar2': calculate_driver_radar(d2) if d2 else None,
+    })
+
+
+@api.post('/api/team-analysis')
+def api_team_analysis() -> Any:
+    payload = request.get_json(silent=True) or {}
+    return jsonify(build_team_analysis(payload))
+
+
+@api.get('/api/load-standings')
+def api_load_standings() -> Any:
+    # Same data as /api/standings (the old legacy copy was a near-duplicate).
+    return jsonify(get_standings_data())
+
+
+@api.post('/api/live-race-prediction')
+def api_live_race_prediction() -> Any:
+    payload = request.get_json(silent=True) or {}
+    return jsonify(build_live_race_prediction_backend(payload))
+
+
+@api.get('/api/live-session')
+def api_live_session() -> Any:
+    sess, is_live = latest_race_session_backend()
+    if not sess:
+        return jsonify({'ok': False, 'isLive': False, 'session': None, 'error': 'No race session found'})
+    return jsonify({'ok': True, 'isLive': is_live, 'session': sess})
+
+
+@api.get('/api/current-race-session')
+def api_current_race_session() -> Any:
+    return api_live_session()
+
+
+@api.get('/api/driver-headshots')
+def api_driver_headshots() -> Any:
+    resp = jsonify(build_driver_headshots())
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
+
+
+@api.post('/api/transcribe-radio')
+@rate_limit(6, 60)
+def api_transcribe_radio() -> Any:
+    payload = request.get_json(silent=True) or {}
+    audio_url = str(payload.get('url') or '').strip()
+    force = bool(payload.get('force')) and is_admin()
+    return jsonify(transcribe_audio_url(audio_url, force=force))
+
+
+@api.get('/api/dynamic-bios')
+def api_dynamic_bios() -> Any:
+    return jsonify({"ok": True, "data": load_dynamic_bios()})
+
+
+@api.post('/api/update-bios')
+@rate_limit(3, 60)
+def api_update_bios() -> Any:
+    payload = request.get_json(silent=True) or {}
+    force = bool(payload.get("force"))
+    if not is_admin():
+        ok, remaining = global_cooldown("update-bios", 600)
+        if not ok:
+            return jsonify({"ok": False, "cooldown": True,
+                            "error": f"Bios were updated recently. Try again in {int(remaining)}s."})
+    return jsonify(run_bio_update(force=force))
+
+
+@api.get('/api/backtest')
+@rate_limit(4, 60)
+def api_backtest() -> Any:
+    """Calibration report: how well the model's pre-race win probabilities
+    matched real results. ?year=2025&runs=2000 (admin may pass larger runs)."""
+    year = int(request.args.get('year') or (CURRENT_F1_YEAR - 1))
+    runs = int(request.args.get('runs') or 1000)
+    runs = min(runs, 20000 if is_admin() else 2000)
+    refresh = str(request.args.get('refresh') or '') in {'1', 'true'} and is_admin()
+    return jsonify(run_backtest(year=year, runs=runs, refresh=refresh, allow_compute=is_admin()))
+
+
+@api.get('/api/clinch-scenarios')
+def api_clinch_scenarios() -> Any:
+    """Exact (non-simulated) title maths for the remaining rounds."""
+    return jsonify(build_clinch_scenarios())

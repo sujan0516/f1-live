@@ -195,6 +195,7 @@ def _build_jolpica_race_rows(track_code: str, round_num: int) -> list[dict[str, 
         try:
             pos = int(pos_str)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pos = 999
         given = (driver.get("givenName") or "").strip()
         family = (driver.get("familyName") or "").strip()
@@ -237,6 +238,7 @@ def _build_jolpica_sprint_rows(track_code: str, round_num: int) -> list[dict[str
         try:
             pos = int(pos_str)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pos = 999
         given = (driver.get("givenName") or "").strip()
         family = (driver.get("familyName") or "").strip()
@@ -279,6 +281,7 @@ def _build_jolpica_qualifying_rows(track_code: str, round_num: int) -> list[dict
         try:
             pos = int(pos_str)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pos = 999
         given = (driver.get("givenName") or "").strip()
         family = (driver.get("familyName") or "").strip()
@@ -334,6 +337,7 @@ def _position_value(row: dict[str, Any]) -> int:
         try:
             return int(float(row.get(key)))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             pass
     return 999
 

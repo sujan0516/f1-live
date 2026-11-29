@@ -113,6 +113,7 @@ def best_lap_by_driver(laps: list[dict[str, Any]]) -> dict[Any, dict[str, Any]]:
         try:
             dur = float(duration)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             continue
         prev = best.get(dn)
         if prev is None:
@@ -121,6 +122,7 @@ def best_lap_by_driver(laps: list[dict[str, Any]]) -> dict[Any, dict[str, Any]]:
         try:
             prev_dur = float(prev.get("lap_duration") or 999999)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             prev_dur = 999999
         if dur < prev_dur:
             best[dn] = lap
@@ -135,6 +137,7 @@ def position_text(pos: Any) -> str:
     try:
         return f"P{int(float(pos))}"
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return str(pos)
 
 def format_lap_time(value: Any) -> str | None:
@@ -143,6 +146,7 @@ def format_lap_time(value: Any) -> str | None:
     try:
         seconds = float(value)
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
     minutes = int(seconds // 60)
     rem = seconds - minutes * 60
@@ -256,6 +260,7 @@ def build_session_bio_updates(session: dict[str, Any]) -> dict[str, Any]:
                 elif p <= 10:
                     summary += " This result scored championship points."
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 pass
 
         driver_updates[name] = {
@@ -289,6 +294,7 @@ def build_session_bio_updates(session: dict[str, Any]) -> dict[str, Any]:
                 if r.get("position") is not None:
                     valid_positions.append(int(float(r["position"])))
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 pass
 
         surnames = ", ".join(str(r["name"]).split()[-1] for r in rows if r.get("name"))

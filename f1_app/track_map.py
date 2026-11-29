@@ -13,6 +13,8 @@ from .sessions import latest_race_session_backend
 from .track_codes import get_track_code_from_session
 from . import livef1_provider
 from . import multiviewer_provider
+import logging
+logger = logging.getLogger("f1_app")
 
 
 def iso_utc(dt: datetime) -> str:
@@ -40,6 +42,7 @@ def normalize_points_with_bounds(rows: List[Dict[str, Any]], bounds: Dict[str, A
             x = float(row.get("x"))
             y = float(row.get("y"))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             continue
 
         px = pad + ((x - min_x) / dx) * inner_w
@@ -78,6 +81,7 @@ def normalize_track_points(
             x = float(r.get("x"))
             y = float(r.get("y"))
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             continue
         if math.isfinite(x) and math.isfinite(y):
             raw.append({

@@ -194,6 +194,7 @@ def _as_int(val: Any) -> Optional[int]:
     try:
         return int(float(str(val).strip()))
     except Exception:
+        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
@@ -220,6 +221,7 @@ def _extract_timing_rows(state: Dict[str, Any]) -> List[Dict[str, Any]]:
             try:
                 lines = json.loads(raw_lines)
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 lines = {}
     
     # DriverList can be a dict keyed by racing number
@@ -230,6 +232,7 @@ def _extract_timing_rows(state: Dict[str, Any]) -> List[Dict[str, Any]]:
         try:
             dl = json.loads(driver_list)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             dl = {}
 
     # TimingAppData stints
@@ -242,6 +245,7 @@ def _extract_timing_rows(state: Dict[str, Any]) -> List[Dict[str, Any]]:
             try:
                 app_lines = json.loads(raw_app)
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 pass
 
     rows: List[Dict[str, Any]] = []
@@ -343,12 +347,14 @@ def _extract_session_info(state: Dict[str, Any]) -> Dict[str, str]:
         try:
             si = json.loads(si)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             si = {}
     meeting = si.get("Meeting") or {}
     if isinstance(meeting, str):
         try:
             meeting = json.loads(meeting)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             meeting = {}
     return {
         "sessionName": str(si.get("Name") or si.get("Type") or "Live Session"),
@@ -365,6 +371,7 @@ def _extract_rc_messages(state: Dict[str, Any]) -> List[Dict[str, Any]]:
         try:
             rc = json.loads(rc)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             return []
     msgs = rc.get("Messages") or []
     if isinstance(msgs, dict):
@@ -378,6 +385,7 @@ def _extract_lap_count(state: Dict[str, Any]) -> Tuple[Optional[int], Optional[i
         try:
             lc = json.loads(lc)
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             return None, None
     current = _as_int(lc.get("CurrentLap"))
     total = _as_int(lc.get("TotalLaps"))
@@ -454,6 +462,7 @@ def build_live_timing_payload() -> Optional[Dict[str, Any]]:
                 dt = datetime.fromisoformat(utc.replace("Z", "+00:00"))
                 time_str = dt.strftime("%H:%M:%S")
             except Exception:
+                logger.debug("Suppressed error in %s", __name__, exc_info=True)
                 time_str = utc[:8]
         rc_html += f'<div class="rc-msg"><span class="rc-time">{_esc(time_str)}</span> {_esc(text)}</div>'
 

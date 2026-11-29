@@ -19,8 +19,7 @@ from . import multiviewer_provider
 
 logger = logging.getLogger('f1_app')
 
-def esc(s: Any) -> str:
-    return str(s).replace('<', '&lt;').replace('>', '&gt;')
+from .utils import esc  # noqa: E402
 
 def build_live_timing_backend() -> dict[str, Any]:
     # 1. MultiViewer local API — best free live source; requires MultiViewer app running
@@ -125,6 +124,7 @@ def build_live_timing_backend() -> dict[str, Any]:
         try:
             return float(str(raw).replace('+', '').strip())
         except Exception:
+            logger.debug("Suppressed error in %s", __name__, exc_info=True)
             return 999.0
 
     sorted_drivers = sorted(latest_intervals.values(), key=gap_sort_key)
