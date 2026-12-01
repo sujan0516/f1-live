@@ -1,6 +1,6 @@
 {
   "lastProcessedSessionKey": 11428,
-  "lastUpdated": 1795989242.988905,
+  "lastUpdated": 1796089354.1274471,
   "drivers": {
     "Lando NORRIS": {
       "sessionKey": 11428,
@@ -300,6 +300,292 @@
       "lapNumber": 39,
       "lapDuration": 87.596,
       "lapTime": "1:27.596"
+    },
+    "Lando Norris": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127149,
+      "summary": "After Lusail Race, Lando Norris finished P5. Best available lap came on lap 41. Best available lap time: 1:26.171. This result scored championship points.",
+      "position": 5,
+      "positionLabel": "P5",
+      "team": "McLaren",
+      "lapNumber": 41,
+      "lapDuration": 86.171,
+      "lapTime": "1:26.171"
+    },
+    "Max Verstappen": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.12718,
+      "summary": "After Lusail Race, Max Verstappen finished P4. Best available lap came on lap 57. Best available lap time: 1:26.142. This result scored championship points.",
+      "position": 4,
+      "positionLabel": "P4",
+      "team": "Red Bull",
+      "lapNumber": 57,
+      "lapDuration": 86.142,
+      "lapTime": "1:26.142"
+    },
+    "Gabriel Bortoleto": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127193,
+      "summary": "After Lusail Race, Gabriel Bortoleto finished P10. Best available lap came on lap 49. Best available lap time: 1:27.928. This result scored championship points.",
+      "position": 10,
+      "positionLabel": "P10",
+      "team": "Audi",
+      "lapNumber": 49,
+      "lapDuration": 87.928,
+      "lapTime": "1:27.928"
+    },
+    "Isack Hadjar": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272,
+      "summary": "After Lusail Race, Isack Hadjar finished P8. Best available lap came on lap 53. Best available lap time: 1:26.406. This result scored championship points.",
+      "position": 8,
+      "positionLabel": "P8",
+      "team": "Red Bull",
+      "lapNumber": 53,
+      "lapDuration": 86.406,
+      "lapTime": "1:26.406"
+    },
+    "Pierre Gasly": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127211,
+      "summary": "After Lusail Race, Pierre Gasly finished P14. Best available lap came on lap 43. Best available lap time: 1:27.292.",
+      "position": 14,
+      "positionLabel": "P14",
+      "team": "Alpine",
+      "lapNumber": 43,
+      "lapDuration": 87.292,
+      "lapTime": "1:27.292"
+    },
+    "Sergio Pérez": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272168,
+      "summary": "After Lusail Race, Sergio Pérez finished P18. Best available lap came on lap 47. Best available lap time: 1:28.557.",
+      "position": 18,
+      "positionLabel": "P18",
+      "team": "Cadillac",
+      "lapNumber": 47,
+      "lapDuration": 88.557,
+      "lapTime": "1:28.557"
+    },
+    "Kimi Antonelli": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127224,
+      "summary": "After Lusail Race, Kimi Antonelli finished P1. Best available lap came on lap 37. Best available lap time: 1:25.407. This was a race winning performance.",
+      "position": 1,
+      "positionLabel": "P1",
+      "team": "Mercedes",
+      "lapNumber": 37,
+      "lapDuration": 85.407,
+      "lapTime": "1:25.407"
+    },
+    "Fernando Alonso": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.12723,
+      "summary": "After Lusail Race, Fernando Alonso did not finish. Best available lap came on lap 20. Best available lap time: 1:29.309.",
+      "position": null,
+      "positionLabel": "unclassified",
+      "team": "Aston Martin",
+      "lapNumber": 20,
+      "lapDuration": 89.309,
+      "lapTime": "1:29.309"
+    },
+    "Charles Leclerc": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272361,
+      "summary": "After Lusail Race, Charles Leclerc finished P7. Best available lap came on lap 52. Best available lap time: 1:26.471. This result scored championship points.",
+      "position": 7,
+      "positionLabel": "P7",
+      "team": "Ferrari",
+      "lapNumber": 52,
+      "lapDuration": 86.471,
+      "lapTime": "1:26.471"
+    },
+    "Lance Stroll": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127241,
+      "summary": "After Lusail Race, Lance Stroll did not finish. Best available lap came on lap 12. Best available lap time: 1:30.214.",
+      "position": null,
+      "positionLabel": "unclassified",
+      "team": "Aston Martin",
+      "lapNumber": 12,
+      "lapDuration": 90.214,
+      "lapTime": "1:30.214"
+    },
+    "Alexander Albon": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272461,
+      "summary": "After Lusail Race, Alexander Albon finished P17. Best available lap came on lap 40. Best available lap time: 1:28.498.",
+      "position": 17,
+      "positionLabel": "P17",
+      "team": "Williams",
+      "lapNumber": 40,
+      "lapDuration": 88.498,
+      "lapTime": "1:28.498"
+    },
+    "Nico Hülkenberg": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127251,
+      "summary": "After Lusail Race, Nico Hülkenberg finished P12. Best available lap came on lap 39. Best available lap time: 1:27.533.",
+      "position": 12,
+      "positionLabel": "P12",
+      "team": "Audi",
+      "lapNumber": 39,
+      "lapDuration": 87.533,
+      "lapTime": "1:27.533"
+    },
+    "Liam Lawson": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272562,
+      "summary": "After Lusail Race, Liam Lawson finished P9. Best available lap came on lap 56. Best available lap time: 1:27.296. This result scored championship points.",
+      "position": 9,
+      "positionLabel": "P9",
+      "team": "Racing Bulls",
+      "lapNumber": 56,
+      "lapDuration": 87.296,
+      "lapTime": "1:27.296"
+    },
+    "Arvid Lindblad": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1272802,
+      "summary": "After Lusail Race, Arvid Lindblad did not finish. Best available lap came on lap 6. Best available lap time: 1:30.561.",
+      "position": null,
+      "positionLabel": "unclassified",
+      "team": "Racing Bulls",
+      "lapNumber": 6,
+      "lapDuration": 90.561,
+      "lapTime": "1:30.561"
+    },
+    "Franco Colapinto": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127286,
+      "summary": "After Lusail Race, Franco Colapinto finished P13. Best available lap came on lap 48. Best available lap time: 1:26.722.",
+      "position": 13,
+      "positionLabel": "P13",
+      "team": "Alpine",
+      "lapNumber": 48,
+      "lapDuration": 86.722,
+      "lapTime": "1:26.722"
+    },
+    "Lewis Hamilton": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127291,
+      "summary": "After Lusail Race, Lewis Hamilton finished P6. Best available lap came on lap 42. Best available lap time: 1:26.693. This result scored championship points.",
+      "position": 6,
+      "positionLabel": "P6",
+      "team": "Ferrari",
+      "lapNumber": 42,
+      "lapDuration": 86.693,
+      "lapTime": "1:26.693"
+    },
+    "Rafael Camara": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127305,
+      "summary": "After Lusail Race, Rafael Camara finished P16. Best available lap came on lap 39. Best available lap time: 1:27.596.",
+      "position": 16,
+      "positionLabel": "P16",
+      "team": "Haas",
+      "lapNumber": 39,
+      "lapDuration": 87.596,
+      "lapTime": "1:27.596"
+    },
+    "Carlos Sainz": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.12731,
+      "summary": "After Lusail Race, Carlos Sainz finished P15. Best available lap came on lap 56. Best available lap time: 1:28.539.",
+      "position": 15,
+      "positionLabel": "P15",
+      "team": "Williams",
+      "lapNumber": 56,
+      "lapDuration": 88.539,
+      "lapTime": "1:28.539"
+    },
+    "George Russell": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127316,
+      "summary": "After Lusail Race, George Russell finished P2. Best available lap came on lap 37. Best available lap time: 1:26.444. This was a podium finish.",
+      "position": 2,
+      "positionLabel": "P2",
+      "team": "Mercedes",
+      "lapNumber": 37,
+      "lapDuration": 86.444,
+      "lapTime": "1:26.444"
+    },
+    "Valtteri Bottas": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.127321,
+      "summary": "After Lusail Race, Valtteri Bottas finished P19. Best available lap came on lap 12. Best available lap time: 1:30.563.",
+      "position": 19,
+      "positionLabel": "P19",
+      "team": "Cadillac",
+      "lapNumber": 12,
+      "lapDuration": 90.563,
+      "lapTime": "1:30.563"
+    },
+    "Oscar Piastri": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.1273248,
+      "summary": "After Lusail Race, Oscar Piastri finished P3. Best available lap came on lap 35. Best available lap time: 1:26.533. This was a podium finish.",
+      "position": 3,
+      "positionLabel": "P3",
+      "team": "McLaren",
+      "lapNumber": 35,
+      "lapDuration": 86.533,
+      "lapTime": "1:26.533"
+    },
+    "Oliver Bearman": {
+      "sessionKey": 11428,
+      "meeting": "Lusail",
+      "sessionName": "Race",
+      "updatedAt": 1796089354.12733,
+      "summary": "After Lusail Race, Oliver Bearman finished P11. Best available lap came on lap 33. Best available lap time: 1:27.744.",
+      "position": 11,
+      "positionLabel": "P11",
+      "team": "Haas",
+      "lapNumber": 33,
+      "lapDuration": 87.744,
+      "lapTime": "1:27.744"
     }
   },
   "teams": {
@@ -307,20 +593,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.9888608,
-      "summary": "After Lusail Race, McLaren had NORRIS, PIASTRI recorded in the latest session feed.",
+      "updatedAt": 1796089354.1273768,
+      "summary": "After Lusail Race, McLaren's best finisher was classified P3. Average classified position: P4.0.",
       "drivers": [
         {
-          "name": "Lando NORRIS",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Lando Norris",
+          "position": 5,
+          "positionLabel": "P5",
           "lapDuration": 86.171,
           "lapTime": "1:26.171"
         },
         {
-          "name": "Oscar PIASTRI",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Oscar Piastri",
+          "position": 3,
+          "positionLabel": "P3",
           "lapDuration": 86.533,
           "lapTime": "1:26.533"
         }
@@ -330,20 +616,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988868,
-      "summary": "After Lusail Race, Red Bull had VERSTAPPEN, HADJAR recorded in the latest session feed.",
+      "updatedAt": 1796089354.127388,
+      "summary": "After Lusail Race, Red Bull's best finisher was classified P4. Average classified position: P6.0.",
       "drivers": [
         {
-          "name": "Max VERSTAPPEN",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Max Verstappen",
+          "position": 4,
+          "positionLabel": "P4",
           "lapDuration": 86.142,
           "lapTime": "1:26.142"
         },
         {
-          "name": "Isack HADJAR",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Isack Hadjar",
+          "position": 8,
+          "positionLabel": "P8",
           "lapDuration": 86.406,
           "lapTime": "1:26.406"
         }
@@ -353,20 +639,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.9888709,
-      "summary": "After Lusail Race, Audi had BORTOLETO, HULKENBERG recorded in the latest session feed.",
+      "updatedAt": 1796089354.127396,
+      "summary": "After Lusail Race, Audi's best finisher was classified P10. Average classified position: P11.0.",
       "drivers": [
         {
-          "name": "Gabriel BORTOLETO",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Gabriel Bortoleto",
+          "position": 10,
+          "positionLabel": "P10",
           "lapDuration": 87.928,
           "lapTime": "1:27.928"
         },
         {
-          "name": "Nico HULKENBERG",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Nico Hülkenberg",
+          "position": 12,
+          "positionLabel": "P12",
           "lapDuration": 87.533,
           "lapTime": "1:27.533"
         }
@@ -376,20 +662,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988875,
-      "summary": "After Lusail Race, Alpine had GASLY, COLAPINTO recorded in the latest session feed.",
+      "updatedAt": 1796089354.1274009,
+      "summary": "After Lusail Race, Alpine's best finisher was classified P13. Average classified position: P13.5.",
       "drivers": [
         {
-          "name": "Pierre GASLY",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Pierre Gasly",
+          "position": 14,
+          "positionLabel": "P14",
           "lapDuration": 87.292,
           "lapTime": "1:27.292"
         },
         {
-          "name": "Franco COLAPINTO",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Franco Colapinto",
+          "position": 13,
+          "positionLabel": "P13",
           "lapDuration": 86.722,
           "lapTime": "1:26.722"
         }
@@ -399,20 +685,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988878,
-      "summary": "After Lusail Race, Cadillac had PEREZ, BOTTAS recorded in the latest session feed.",
+      "updatedAt": 1796089354.1274061,
+      "summary": "After Lusail Race, Cadillac's best finisher was classified P18. Average classified position: P18.5.",
       "drivers": [
         {
-          "name": "Sergio PEREZ",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Sergio Pérez",
+          "position": 18,
+          "positionLabel": "P18",
           "lapDuration": 88.557,
           "lapTime": "1:28.557"
         },
         {
-          "name": "Valtteri BOTTAS",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Valtteri Bottas",
+          "position": 19,
+          "positionLabel": "P19",
           "lapDuration": 90.563,
           "lapTime": "1:30.563"
         }
@@ -422,20 +708,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.9888809,
-      "summary": "After Lusail Race, Mercedes had ANTONELLI, RUSSELL recorded in the latest session feed.",
+      "updatedAt": 1796089354.12741,
+      "summary": "After Lusail Race, Mercedes's best finisher was classified P1. Average classified position: P1.5.",
       "drivers": [
         {
-          "name": "Kimi ANTONELLI",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Kimi Antonelli",
+          "position": 1,
+          "positionLabel": "P1",
           "lapDuration": 85.407,
           "lapTime": "1:25.407"
         },
         {
-          "name": "George RUSSELL",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "George Russell",
+          "position": 2,
+          "positionLabel": "P2",
           "lapDuration": 86.444,
           "lapTime": "1:26.444"
         }
@@ -445,18 +731,18 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988884,
-      "summary": "After Lusail Race, Aston Martin had ALONSO, STROLL recorded in the latest session feed.",
+      "updatedAt": 1796089354.127414,
+      "summary": "After Lusail Race, Aston Martin had Alonso, Stroll recorded in the latest session feed.",
       "drivers": [
         {
-          "name": "Fernando ALONSO",
+          "name": "Fernando Alonso",
           "position": null,
           "positionLabel": "unclassified",
           "lapDuration": 89.309,
           "lapTime": "1:29.309"
         },
         {
-          "name": "Lance STROLL",
+          "name": "Lance Stroll",
           "position": null,
           "positionLabel": "unclassified",
           "lapDuration": 90.214,
@@ -468,20 +754,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988887,
-      "summary": "After Lusail Race, Ferrari had LECLERC, HAMILTON recorded in the latest session feed.",
+      "updatedAt": 1796089354.127418,
+      "summary": "After Lusail Race, Ferrari's best finisher was classified P6. Average classified position: P6.5.",
       "drivers": [
         {
-          "name": "Charles LECLERC",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Charles Leclerc",
+          "position": 7,
+          "positionLabel": "P7",
           "lapDuration": 86.471,
           "lapTime": "1:26.471"
         },
         {
-          "name": "Lewis HAMILTON",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Lewis Hamilton",
+          "position": 6,
+          "positionLabel": "P6",
           "lapDuration": 86.693,
           "lapTime": "1:26.693"
         }
@@ -491,20 +777,20 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.9888902,
-      "summary": "After Lusail Race, Williams had ALBON, SAINZ recorded in the latest session feed.",
+      "updatedAt": 1796089354.1274219,
+      "summary": "After Lusail Race, Williams's best finisher was classified P15. Average classified position: P16.0.",
       "drivers": [
         {
-          "name": "Alexander ALBON",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Alexander Albon",
+          "position": 17,
+          "positionLabel": "P17",
           "lapDuration": 88.498,
           "lapTime": "1:28.498"
         },
         {
-          "name": "Carlos SAINZ",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Carlos Sainz",
+          "position": 15,
+          "positionLabel": "P15",
           "lapDuration": 88.539,
           "lapTime": "1:28.539"
         }
@@ -514,18 +800,18 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988893,
-      "summary": "After Lusail Race, Racing Bulls had LAWSON, LINDBLAD recorded in the latest session feed.",
+      "updatedAt": 1796089354.1274261,
+      "summary": "After Lusail Race, Racing Bulls's best finisher was classified P9.",
       "drivers": [
         {
-          "name": "Liam LAWSON",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Liam Lawson",
+          "position": 9,
+          "positionLabel": "P9",
           "lapDuration": 87.296,
           "lapTime": "1:27.296"
         },
         {
-          "name": "Arvid LINDBLAD",
+          "name": "Arvid Lindblad",
           "position": null,
           "positionLabel": "unclassified",
           "lapDuration": 90.561,
@@ -537,24 +823,25 @@
       "sessionKey": 11428,
       "meeting": "Lusail",
       "sessionName": "Race",
-      "updatedAt": 1795989242.988895,
-      "summary": "After Lusail Race, Haas had CAMARA, BEARMAN recorded in the latest session feed.",
+      "updatedAt": 1796089354.12743,
+      "summary": "After Lusail Race, Haas's best finisher was classified P11. Average classified position: P13.5.",
       "drivers": [
         {
-          "name": "Rafael CAMARA",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Rafael Camara",
+          "position": 16,
+          "positionLabel": "P16",
           "lapDuration": 87.596,
           "lapTime": "1:27.596"
         },
         {
-          "name": "Oliver BEARMAN",
-          "position": null,
-          "positionLabel": "unclassified",
+          "name": "Oliver Bearman",
+          "position": 11,
+          "positionLabel": "P11",
           "lapDuration": 87.744,
           "lapTime": "1:27.744"
         }
       ]
     }
-  }
+  },
+  "format": 2
 }

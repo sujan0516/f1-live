@@ -13,6 +13,7 @@ from .config import JOLPICA, CURRENT_F1_YEAR, TEAM_COLORS, DATA_DIR
 from .season_data import as_payload as season_payload
 from .http_client import safe_http_json
 from .constants import CIRCUIT_ID_MAP
+from .utils import display_driver_name
 
 logger = logging.getLogger('f1_app')
 
@@ -66,7 +67,9 @@ def build_points_progression() -> dict[str, Any]:
             driver = r.get('Driver') or {}
             fname = (driver.get('givenName') or '').strip()
             lname = (driver.get('familyName') or '').strip()
-            full = f"{fname} {lname}".strip()
+            # Same display name as the standings ("Kimi Antonelli"), so the
+            # sparkline and chart lines match up with the driver rows.
+            full = display_driver_name(f"{fname} {lname}".strip()) if (fname or lname) else ''
             if not full:
                 continue
             seen_this_race.add(full)

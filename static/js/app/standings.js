@@ -33,7 +33,16 @@ let pointsProgressionFetching = false;
 
 function renderSparkline(driverName, color) {
     if (!pointsProgressionCache) return '';
-    const series = pointsProgressionCache.find(s => s.name === driverName);
+    const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const want = fold(driverName);
+    const last = want.split(' ').pop();
+    // Exact name first, then accent/case-insensitive, then a unique surname match.
+    let series = pointsProgressionCache.find(s => s.name === driverName)
+        || pointsProgressionCache.find(s => fold(s.name) === want);
+    if (!series) {
+        const bySurname = pointsProgressionCache.filter(s => fold(s.name).split(' ').pop() === last);
+        if (bySurname.length === 1) series = bySurname[0];
+    }
     if (!series || !series.points || series.points.length < 2) return '';
     const pts = series.points;
     const recent = pts.slice(-6);

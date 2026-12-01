@@ -213,7 +213,7 @@ def build_live_2026_stats_backend(payload: dict[str, Any]) -> dict[str, Any]:
         meta = driver_meta.get(did) or {}
         base = driver_stats.get(did) or {'wins': 0, 'pods': 0, 'dnfs': 0, 'fastestLaps': 0}
         stats_by_id[did] = {
-            'fullName': ' '.join(x for x in [meta.get('givenName'), meta.get('familyName')] if x).strip(),
+            'fullName': normalize_driver_name(' '.join(x for x in [meta.get('givenName'), meta.get('familyName')] if x).strip()),
             'pos': ordinal_pos((st or {}).get('position')),
             'pts': int(float((st or {}).get('points') or 0)) if (st or {}).get('points') is not None else None,
             'wins': base['wins'],
