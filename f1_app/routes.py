@@ -265,9 +265,20 @@ def api_location_stream() -> Any:
                     "generatedAt": time.time(),
                 }
                 yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-            time.sleep(LOCATION_REFRESH_SECONDS)
+            # While a replay or live feed is running, send positions 4× a second
+            # so the browser can animate cars smoothly between updates.
+            time.sleep(0.25 if _feed_running() else LOCATION_REFRESH_SECONDS)
 
     return Response(event_stream(), mimetype="text/event-stream")
+
+
+def _feed_running() -> bool:
+    try:
+        from . import f1_live
+        last = f1_live.STATE.last_message_at
+        return f1_live.replay_active() or bool(last and time.time() - last < 10)
+    except Exception:
+        return False
 
 @api.get("/api/practice-live-timing")
 def api_practice_live_timing() -> Any:
@@ -779,3 +790,76 @@ def api_auto_refresh_trigger() -> Any:
     from . import auto_refresh
     auto_refresh.trigger()
     return jsonify({"ok": True, "triggered": True})
+
+
+# ── Replay a past session through the live screen (admin) ─────────────────────
+@api.post('/api/replay/start')
+@require_admin
+def api_replay_start() -> Any:
+    """Body/query: year, meeting (e.g. "Qatar"), session ("Race"), speed (default 10), startMinute."""
+    from . import f1_live
+    p = {**request.args.to_dict(), **(request.get_json(silent=True) or {})}
+    try:
+        info = f1_live.start_replay(
+            year=int(p.get("year") or CURRENT_F1_YEAR),
+            meeting=str(p.get("meeting") or ""),
+            session=str(p.get("session") or "Race"),
+            speed=max(1.0, min(float(p.get("speed") or 10), 60.0)),
+            start_minute=float(p.get("startMinute") or 0),
+            background=True,
+            session_key=p.get("sessionKey") or None,
+        )
+        return jsonify({"ok": True, "progress": info})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)})
+
+
+@api.get('/api/replay/catalog')
+def api_replay_catalog() -> Any:
+    """Past sessions that can be replayed: ?year=2025 (OpenF1 history starts in 2023)."""
+    from . import f1_live
+    try:
+        year = int(request.args.get("year") or CURRENT_F1_YEAR)
+    except ValueError:
+        return jsonify({"ok": False, "error": "year must be a number"}), 400
+    years = list(range(CURRENT_F1_YEAR, f1_live.FIRST_REPLAY_YEAR - 1, -1))
+    if year not in years:
+        return jsonify({"ok": False, "error": f"Replays are available for {years[-1]}–{years[0]}", "years": years}), 400
+    return jsonify({**f1_live.replay_catalog(year), "years": years})
+
+
+@api.post('/api/replay/control')
+@require_admin
+def api_replay_control() -> Any:
+    """Body: {"speed": 1-60}, {"paused": true|false} and/or {"seek": seconds}."""
+    from . import f1_live
+    p = request.get_json(silent=True) or {}
+    if p.get("seek") is not None:
+        try:
+            seek = float(p["seek"])
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "seek must be a number of seconds"}), 400
+        res = f1_live.seek_replay(seek)
+        if not res.get("ok"):
+            return jsonify(res), 409
+        if p.get("speed") is None and p.get("paused") is None:
+            return jsonify({**res, **f1_live.set_replay_speed()})
+    speed = p.get("speed")
+    paused = p.get("paused")
+    return jsonify({"ok": True, **f1_live.set_replay_speed(
+        float(speed) if speed is not None else None, bool(paused) if paused is not None else None)})
+
+
+@api.post('/api/replay/stop')
+@require_admin
+def api_replay_stop() -> Any:
+    from . import f1_live
+    f1_live.stop_replay()
+    return jsonify({"ok": True})
+
+
+@api.get('/api/replay/status')
+def api_replay_status() -> Any:
+    from . import f1_live
+    return jsonify({"ok": True, "active": f1_live.replay_active(), "progress": f1_live.progress(),
+                    "replay": f1_live.status().get("replay")})

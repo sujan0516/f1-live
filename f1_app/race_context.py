@@ -49,6 +49,14 @@ def _load_bootstrap() -> dict[str, Any]:
         return {}
 
 
+def _feed_active() -> bool:
+    try:
+        from .livef1_provider import status as live_status
+        return bool(live_status().get("fresh"))
+    except Exception:
+        return False
+
+
 def _live_schedule(static_schedule: list[dict[str, Any]], cid_map: dict[str, str]) -> list[dict[str, Any]]:
     """Real calendar from Jolpica (adds rounds the static file lacks, e.g. Malaysia 2026)."""
     try:
@@ -227,6 +235,8 @@ def get_race_context() -> dict[str, Any]:
     return {
         "ok": True,
         "isLive": current_session is not None,
+        # The live feed (or a replay) is delivering data right now.
+        "feedActive": _feed_active(),
         "liveSession": _named(_session_payload(current_session)),
         "nextSession": _named(_session_payload(upcoming)),
         "timetableSource": timetable_source,

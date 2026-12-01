@@ -129,6 +129,14 @@ async function loadStandings() {
     renderSidebar();
 }
 
+// Drivers who raced this season but aren't in a race seat now (reserve who
+// stood in, or a driver replaced mid-season).
+function offGridTag(name) {
+    const rec = typeof lookupDriverDB === 'function' ? lookupDriverDB(name) : null;
+    if (!rec || !rec.data || rec.data.active !== false) return '';
+    return `<span class="off-grid-tag" title="${escHtml(rec.data.seatStatus || 'Not on the current grid')}">NOT ON GRID</span>`;
+}
+
 function renderSidebar() {
     const maxD = liveDrivers[0]?.pts || 1;
     document.getElementById('drivers-list').innerHTML = liveDrivers.map(d => {
@@ -147,7 +155,7 @@ function renderSidebar() {
         return `<div class="s-row" id="driver-row-${escHtml(d.name.replace(/\s+/g, '-'))}" onclick="openDriverProfile('${escHtml(d.name.replace(/'/g, "\\'"))}')">
       <div class="pos ${d.pos <= 3 ? 'p' + d.pos : ''}">${d.pos}</div>
       ${avatarHtml}
-      <div class="d-info"><div class="d-name">${escHtml(d.name)}</div><div class="d-team" style="display:flex;align-items:center;gap:4px;"><div style="width:11px;height:11px;opacity:0.8;display:flex;">${svgLogo}</div>${escHtml((d.team || '').toUpperCase())}</div></div>
+      <div class="d-info"><div class="d-name">${escHtml(d.name)}</div><div class="d-team" style="display:flex;align-items:center;gap:4px;"><div style="width:11px;height:11px;opacity:0.8;display:flex;">${svgLogo}</div>${escHtml((d.team || '').toUpperCase())}${offGridTag(d.name)}</div></div>
       <div class="d-pts-wrap" style="display:flex; align-items:flex-end; gap:8px;">
 ${renderSparkline(d.name, c)}
 <div style="text-align:right;">
@@ -298,8 +306,9 @@ function renderTeamProfile(name) {
     <!-- 2026 LINEUP -->
     <div class="detail-grid">
       <div class="detail-card">
-<div class="detail-title">2026 DRIVER LINEUP</div>
-${(t.drivers2026 || []).map(d => `<div class="detail-item"><span class="detail-key">${d}</span><span class="detail-val" style="color:${col}">●</span></div>`).join('')}
+<div class="detail-title">${CURRENT_SEASON} DRIVER LINEUP</div>
+${(t.drivers2026 || []).map(d => `<div class="detail-item"><span class="detail-key">${escHtml(d)}</span><span class="detail-val" style="color:${col}">●</span></div>`).join('')}
+${(t.otherDrivers || []).length ? `<div class="detail-item" style="opacity:.7"><span class="detail-key">Also raced this season</span><span class="detail-val">${t.otherDrivers.map(escHtml).join(', ')}</span></div>` : ''}
 <div class="detail-item"><span class="detail-key">Chassis</span><span class="detail-val">${t.chassis2026}</span></div>
 <div class="detail-item"><span class="detail-key">Power Unit</span><span class="detail-val" style="font-size:9px;">${t.engine2026}</span></div>
       </div>
@@ -441,7 +450,7 @@ function renderDriverProfile(name) {
     document.getElementById('drw-name').textContent = displayName;
     document.getElementById('drw-number').textContent = d ? '#' + (d.number || '') : '';
     document.getElementById('drw-meta').textContent = d
-        ? `${d.flag} ${d.nat} · Age ${d.age} · ${liveD.team} · Born ${d.born}`
+        ? `${d.flag} ${d.nat} · Age ${d.age} · ${liveD.team} · Born ${d.born}${d.active === false ? ` · ${d.seatStatus || 'Not on the current grid'}` : ''}`
         : `${liveD.team}`;
 
     // Show photo in drawer header — try both the API name and canonical name

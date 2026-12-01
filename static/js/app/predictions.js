@@ -767,7 +767,7 @@ function renderPrediction(result) {
     document.getElementById('ai-text').innerHTML = `
         <p><strong>${escapeHtml(champDriverName)}</strong> is projected as the most likely Drivers' Champion at <strong>${result?.champDriverProb ?? 0}%<\/strong>, with a median finish of <strong>${result?.champDriverPts ?? 0} points<\/strong>${driverGap ? ` and an estimated ${driverGap}-point cushion over ${escapeHtml(secondDriver?.name || 'the field')}` : ''}.</p>
         <p><strong>${escapeHtml(String(champConstructorName))}</strong> leads the Constructors' outlook at <strong>${result?.champConstructorProb ?? 0}%<\/strong>, with a projected total of <strong>${result?.champConstructorPts ?? 0} points<\/strong>${constructorGap ? ` and roughly ${constructorGap} points in hand over ${escapeHtml(secondConstructor?.[0] || 'the nearest challenger')}` : ''}.</p>
-        <p>The model blended live 2026 standings, remaining schedule strength, reliability priors, sprint weekends and <strong>${Number(result?.runs || 0).toLocaleString()} Monte Carlo runs<\/strong> across the remaining <strong>${result?.racesRemaining ?? 0} races<\/strong> and <strong>${result?.remainingSprints ?? 0} sprints<\/strong>.</p>
+        <p>The model blended live ${CURRENT_SEASON} standings, remaining schedule strength, reliability priors, sprint weekends and <strong>${Number(result?.runs || 0).toLocaleString()} Monte Carlo runs<\/strong> across the remaining <strong>${result?.racesRemaining ?? 0} races<\/strong> and <strong>${result?.remainingSprints ?? 0} sprints<\/strong>.</p>
     `;
 
     // Phase 15: Points Distribution Chart
@@ -871,7 +871,7 @@ async function runPrediction() {
     btn.innerHTML = '<span class="loader" style="width:13px;height:13px;border-width:2px;"></span> COMPUTING…';
 
     const loadMsgs = [
-        'LOADING DRIVER SKILL PRIORS…', 'LOADING TEAM PACE MODELS…', 'BLENDING WITH LIVE 2026 DATA…',
+        'LOADING DRIVER SKILL PRIORS…', 'LOADING TEAM PACE MODELS…', `BLENDING WITH LIVE ${CURRENT_SEASON} DATA…`,
         'SIMULATING SEASON COMPLETIONS…', 'APPLYING RELIABILITY MATRICES…', 'RUNNING SAFETY CAR PROBABILITIES…',
         'AGGREGATING 250,000 RUNS…', 'COMPUTING CHAMPIONSHIP OUTCOMES…',
     ];

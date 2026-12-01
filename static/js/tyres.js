@@ -836,11 +836,11 @@
             const s1 = (d1.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
             const s2 = (d2.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
             const s26rows = [
-                { l: '2026 POINTS', v1: s1.pts || 0, v2: s2.pts || 0, higher: true },
-                { l: '2026 WINS', v1: s1.wins || 0, v2: s2.wins || 0, higher: true },
-                { l: '2026 PODS', v1: s1.pod || 0, v2: s2.pod || 0, higher: true },
-                { l: '2026 POLES', v1: s1.poles || 0, v2: s2.poles || 0, higher: true },
-                { l: '2026 DNFs', v1: s1.dnf || 0, v2: s2.dnf || 0, higher: false },
+                { l: `${CURRENT_SEASON} POINTS`, v1: s1.pts || 0, v2: s2.pts || 0, higher: true },
+                { l: `${CURRENT_SEASON} WINS`, v1: s1.wins || 0, v2: s2.wins || 0, higher: true },
+                { l: `${CURRENT_SEASON} PODS`, v1: s1.pod || 0, v2: s2.pod || 0, higher: true },
+                { l: `${CURRENT_SEASON} POLES`, v1: s1.poles || 0, v2: s2.poles || 0, higher: true },
+                { l: `${CURRENT_SEASON} DNFs`, v1: s1.dnf || 0, v2: s2.dnf || 0, higher: false },
             ].map(s => {
                 const w1 = s.higher ? s.v1 >= s.v2 : s.v1 <= s.v2;
                 const w2 = s.higher ? s.v2 >= s.v1 : s.v2 <= s.v1;
@@ -896,7 +896,7 @@
             </div>
 
             <div style="background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:14px;">
-                <div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--muted);margin-bottom:8px;">2026 SEASON</div>
+                <div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--muted);margin-bottom:8px;">${CURRENT_SEASON} SEASON</div>
                 ${s26rows}
             </div>`;
 
@@ -1027,7 +1027,7 @@
                 </div>
                 <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:6px;">
                     <span style="color:${p1 >= p2 ? '#c084fc' : 'var(--muted)'};">${n1.split(' ').pop()} <strong>${p1}pts</strong></span>
-                    <span style="font-size:9px;color:var(--muted);letter-spacing:1px;">2026 POINTS</span>
+                    <span style="font-size:9px;color:var(--muted);letter-spacing:1px;">${CURRENT_SEASON} POINTS</span>
                     <span style="color:${p2 > p1 ? '#c084fc' : 'var(--muted)'};"><strong>${p2}pts</strong> ${n2.split(' ').pop()}</span>
                 </div>
                 <div style="display:flex;height:5px;border-radius:3px;overflow:hidden;">
@@ -1572,7 +1572,7 @@
                     const pi = r.performanceIndex || 0;
                     const piCls = pi >= 80 ? '' : pi >= 50 ? ' mid' : ' struggling';
                     return `<div class="rookie-card" style="border-left:3px solid ${col};">
-                        <span class="rookie-badge">ROOKIE 2026</span>
+                        <span class="rookie-badge">ROOKIE ${CURRENT_SEASON}</span>
                         <div style="display:flex;gap:12px;align-items:flex-start;">
                             <div>
                                 <div class="rookie-perf-index${piCls}">${pi}%</div>
@@ -1608,7 +1608,7 @@
                     </div>`;
                 }).join('');
 
-                box.innerHTML = `<div style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:14px;">CLASS OF 2026 — ${rookies.length} ROOKIES</div>${cards}`;
+                box.innerHTML = `<div style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:14px;">CLASS OF ${CURRENT_SEASON} — ${rookies.length} ROOKIES</div>${cards}`;
                 const stamp = document.getElementById('lu-rookies');
                 if (stamp) stamp.textContent = new Date().toLocaleTimeString();
             } catch (e) {
@@ -1650,7 +1650,7 @@
 
                 box.innerHTML = `
                     <div class="ai-box" style="margin-bottom:16px;">
-                        <div class="ai-box-hdr"><div class="ai-dot">📐</div>AVG QUALIFYING DELTA TO POLE — 2026 SEASON</div>
+                        <div class="ai-box-hdr"><div class="ai-dot">📐</div>AVG QUALIFYING DELTA TO POLE — ${CURRENT_SEASON} SEASON</div>
                         <div style="font-size:9px;color:var(--muted);margin-bottom:12px;">${data.races?.length || 0} qualifying sessions · Gap from pole per race averaged</div>
                         ${rows}
                     </div>`;

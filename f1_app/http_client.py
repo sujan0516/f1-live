@@ -123,7 +123,7 @@ def _do_fetch(url: str, timeout: float, use_cache: bool, ttl: Optional[float], s
     for attempt in (1, 2):
         try:
             _pace(source)
-            req = urllib.request.Request(url, headers={"User-Agent": "F1Dashboard/1.0 (+https://github.com/sujan0516/ham-f1-live)"})
+            req = urllib.request.Request(url, headers={"User-Agent": "F1Dashboard/1.0 (+https://github.com/sujan0516/f1-live)"})
             with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             mark_source_ok(source)

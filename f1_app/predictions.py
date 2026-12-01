@@ -506,6 +506,25 @@ def _simulate_sprint_vectorised(
     return pts_per_run
 
 
+def _current_grid_mask(drivers: list[dict[str, Any]], payload: dict[str, Any]) -> np.ndarray:
+    """True for drivers on the current grid. Uses an explicit 'active' flag when
+    the caller sends one, otherwise the latest weekend's entry list."""
+    n = len(drivers)
+    if any('active' in d for d in drivers):
+        mask = np.array([bool(d.get('active', True)) for d in drivers])
+    else:
+        try:
+            from .season_data import current_lineup, active_name_keys, is_on_current_grid
+            keys = active_name_keys(current_lineup())
+            mask = np.array([is_on_current_grid(d.get('name'), keys) for d in drivers])
+        except Exception:
+            logger.debug('Line-up unavailable; simulating every driver', exc_info=True)
+            mask = np.ones(n, dtype=bool)
+    if mask.sum() < 2:          # never simulate an empty field
+        mask = np.ones(n, dtype=bool)
+    return mask
+
+
 def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     drivers = payload.get('drivers') or []
     constructors = payload.get('constructors') or []
@@ -531,6 +550,12 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
 
     driver_names = [d.get('name', 'Unknown') for d in drivers]
     driver_teams = [d.get('team', 'Unknown') for d in drivers]
+
+    # Only drivers on the current grid race in the remaining rounds; a reserve
+    # who stood in once, or a driver who lost the seat, keeps their points but
+    # scores no more.
+    on_grid = _current_grid_mask(drivers, payload)
+    racing = np.where(on_grid)[0]
     
     rng = np.random.default_rng()
     pace_array = build_pace_model(
@@ -621,32 +646,37 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
         rain_chance = float((r.get("rainChance") if r.get("rainChance") is not None else 0.15))
         total_laps = infer_total_laps(code)
         
+        names_r = [driver_names[i] for i in racing]
         if r.get('sprint'):
-            sprint_pts = _simulate_sprint_vectorised(pace_array, driver_names, reliability, runs, rng)
-            sim_pts += sprint_pts
-            
+            sprint_pts = _simulate_sprint_vectorised(pace_array[racing], names_r, reliability, runs, rng)
+            sim_pts[:, racing] += sprint_pts
+
         # Apply the upgrade drift immediately to simulate a mid-season/summer break upgrade package
-        race_drift = driver_drift
+        race_drift = driver_drift[:, racing]
 
         race_pts, _ = _simulate_race_vectorised(
-            pace_array, driver_names, driver_teams, reliability,
+            pace_array[racing], names_r, [driver_teams[i] for i in racing], reliability,
             overtake, sc_chance, rain_chance, total_laps, runs, rng,
-            champ_extra_sigma=champ_extra_sigma,
+            champ_extra_sigma=champ_extra_sigma[racing] if champ_extra_sigma is not None else None,
             engine_tier=active_engine_tier,
             track_code=code,
             season_drift=race_drift,
         )
-        sim_pts += race_pts
+        sim_pts[:, racing] += race_pts
 
     winner_idx = np.argmax(sim_pts, axis=1)
     win_counts = np.bincount(winner_idx, minlength=n)
     win_probs = win_counts / runs
     
+    # Constructors: their real points so far + what their current drivers add.
+    # (Summing drivers' totals would move a switched driver's old points to the new team.)
+    future_pts = sim_pts - current_pts
     team_pts = np.zeros((runs, len(constructors)))
     for i, c_name in enumerate(constructor_names):
-        d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name]
+        d_indices = [j for j, d in enumerate(drivers) if d.get('team') == c_name and on_grid[j]]
+        team_pts[:, i] = float(constructors[i].get('pts') or 0)
         if d_indices:
-            team_pts[:, i] = np.sum(sim_pts[:, d_indices], axis=1)
+            team_pts[:, i] += np.sum(future_pts[:, d_indices], axis=1)
             
     team_winner_idx = np.argmax(team_pts, axis=1)
     team_win_counts = np.bincount(team_winner_idx, minlength=len(constructors))
@@ -669,7 +699,8 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
     for idx, (name, prob) in enumerate(zip(driver_names, win_probs)):
         curr = float(current_pts[idx])
         proj = int(round(float(driver_projected_pts[idx])))
-        max_possible = int(curr) + max_possible_extra
+        # Not on the current grid → can't add points (unless they get a seat back).
+        max_possible = int(curr) + (max_possible_extra if on_grid[idx] else 0)
         pts_gap = int(leader_current_pts - curr) if leader_current_pts > curr else 0
         eliminated = (max_possible < int(leader_current_pts))
         driver_rows.append({
@@ -683,6 +714,7 @@ def monte_carlo(payload: dict[str, Any]) -> dict[str, Any]:
             'maxPossiblePts': max_possible,
             'ptsGapToLeader': pts_gap,
             'eliminated': eliminated,
+            'onGrid': bool(on_grid[idx]),
         })
     driver_rows.sort(key=lambda row: (-row['probability'], -row['projected_pts'], row['name']))
 

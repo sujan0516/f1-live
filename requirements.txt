@@ -5,4 +5,4 @@ numpy>=1.26,<3.0
 python-dotenv>=1.0,<2.0
 gunicorn>=21.0,<23.0
 gevent>=23.0,<25.0
-livef1>=1.1.107
+livef1>=1.5.1,<2.0  # needs the SignalR Core client (live timing since 2025)

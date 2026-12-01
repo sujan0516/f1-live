@@ -87,7 +87,7 @@
         </div>
     </div>
     <div class="ai-box" style="margin-bottom:0;">
-        <div class="ai-box-hdr"><div class="ai-dot">⏱</div>PIT LANE PERFORMANCE — 2026 AVG</div>
+        <div class="ai-box-hdr"><div class="ai-dot">⏱</div>PIT LANE PERFORMANCE — ${CURRENT_SEASON} AVG</div>
         ${pitChartHtml}
     </div>
 </div>

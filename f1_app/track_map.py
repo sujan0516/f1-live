@@ -163,25 +163,36 @@ def build_live_location_backend(track_code: Optional[str] = None) -> Dict[str, A
             "cars": norm.get("points") or [],
         }
 
-    # 2. LiveF1
-    livef1_rows = livef1_provider.live_location_rows()
-    if livef1_rows:
-        norm = normalize_track_points(livef1_rows)
+    # 2. F1 live timing (or a replay): cars and outline share one scale, and
+    #    the outline is drawn from the cars' own path, so they always line up.
+    frame = livef1_provider.live_map_frame()
+    if frame:
+        st = livef1_provider.status()
+        replay = st.get("mode") == "replay"
         return {
             "ok": True,
             "isLive": True,
-            "isAuthenticLive": True,
-            "sessionKey": "livef1",
+            "isAuthenticLive": not replay,
+            "isReplay": replay,
+            "sessionKey": "replay" if replay else "f1-live",
             "trackCode": requested_track or "LIVE",
-            "source": "livef1-position",
-            "mode": "livef1_live",
-            "provider": "LiveF1",
+            "source": "f1-replay" if replay else "f1-live-position",
+            "mode": st.get("mode"),
+            "provider": "F1 Live Timing",
             "generatedAt": time.time(),
             "cachedFrame": False,
-            "trackShapeAvailable": bool(norm.get("bounds")),
-            "coordinateConfidence": "LIVEF1_FRAME_NORMALIZED" if norm.get("points") else "NO_RECENT_LOCATION",
-            "cars": norm.get("points") or [],
+            "trackShapeAvailable": bool(frame.get("outline")),
+            "outline": frame.get("outline") or [],
+            "outlineVersion": frame.get("outlineVersion"),
+            "outlineComplete": frame.get("outlineComplete"),
+            "coordinateConfidence": "SHARED_SCALE",
+            "cars": frame.get("cars") or [],
         }
+    if livef1_provider.status().get("fresh") and livef1_provider.status().get("positionsAvailable") is False:
+        # Timing is flowing but F1 only sends car positions to F1 TV subscribers.
+        return {"ok": True, "isLive": True, "cars": [], "trackCode": requested_track or "LIVE",
+                "source": "positions-need-f1tv", "positionsNeedF1TV": True,
+                "trackShapeAvailable": False, "generatedAt": time.time()}
 
     session, is_live = latest_race_session_backend()
 

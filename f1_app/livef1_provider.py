@@ -4,7 +4,6 @@ import logging
 import os
 import threading
 import time
-from collections import deque
 from copy import deepcopy
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -65,36 +64,12 @@ def seconds_until_connect_window(now: float | None = None) -> float:
         return float(IDLE_CHECK_MAX)
     return float(min(soonest - now_ts, IDLE_CHECK_MAX))
 
-LIVEF1_TOPICS = [
-    "SessionInfo",
-    "SessionData",
-    "SessionStatus",
-    "TimingData",
-    "TimingAppData",
-    "LapSeries",
-    "CarData.z",
-    "Position.z",
-    "RaceControlMessages",
-    "TrackStatus",
-    "TyreStintSeries",
-    "CurrentTyres",
-    "WeatherData",
-]
+# ── State lives in f1_live (merged topics, positions, outline) ───────────────
+from . import f1_live  # noqa: E402
 
 _STATE_LOCK = threading.RLock()
-_STATE: Dict[str, Any] = {
-    "enabled": bool(ENABLE_LIVEF1),
-    "installed": None,
-    "running": False,
-    "startedAt": None,
-    "lastDataAt": None,
-    "lastError": None,
-    "topics": LIVEF1_TOPICS,
-    "records": deque(maxlen=900),
-    "recordsByTopic": {},
-    "latestByTopic": {},
-    "thread": None,
-}
+_STATE: Dict[str, Any] = {"enabled": bool(ENABLE_LIVEF1), "running": False, "startedAt": None,
+                          "thread": None, "waitingUntil": None, "lastError": None}
 
 
 def _now() -> float:
@@ -109,127 +84,15 @@ def is_enabled() -> bool:
     return bool(ENABLE_LIVEF1) or _truthy(os.getenv("F1_ENABLE_LIVEF1")) or str(os.getenv("F1_LIVE_PROVIDER", "")).lower() == "livef1"
 
 
-def _jsonable(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple, set, deque)):
-        return [_jsonable(v) for v in value]
-    if hasattr(value, "to_dict"):
-        try:
-            return _jsonable(value.to_dict())
-        except Exception:
-            logger.debug("Suppressed error in %s", __name__, exc_info=True)
-            pass
-    if hasattr(value, "__dict__") and not isinstance(value, type):
-        try:
-            return _jsonable(vars(value))
-        except Exception:
-            logger.debug("Suppressed error in %s", __name__, exc_info=True)
-            pass
-    return value
-
-
-def _unwrap_record(record: Any) -> Dict[str, Any]:
-    item = _jsonable(record)
-    if not isinstance(item, dict):
-        return {"raw": item}
-
-    topic = (
-        item.get("topic")
-        or item.get("Topic")
-        or item.get("name")
-        or item.get("Name")
-        or item.get("stream")
-        or item.get("dataName")
-        or item.get("DataName")
-    )
-
-    payload = item.get("data")
-    if payload is None:
-        payload = item.get("Data")
-    if payload is None:
-        payload = item.get("payload")
-    if payload is None:
-        payload = item.get("value")
-    if payload is None:
-        payload = item
-
-    if isinstance(payload, dict):
-        payload_topic = (
-            payload.get("topic")
-            or payload.get("Topic")
-            or payload.get("name")
-            or payload.get("Name")
-            or payload.get("dataName")
-            or payload.get("DataName")
-        )
-        topic = topic or payload_topic
-
-    guessed = _guess_topic(str(topic or ""), payload)
-    return {
-        "topic": guessed,
-        "payload": payload,
-        "receivedAt": _now(),
-    }
-
-
-def _guess_topic(topic: str, payload: Any) -> str:
-    t = topic.strip()
-    if t:
-        return t
-    if isinstance(payload, dict):
-        keys = {str(k) for k in payload.keys()}
-        if {"X", "Y"}.issubset(keys) or {"x", "y"}.issubset(keys):
-            return "Position.z"
-        if "Lines" in keys or "lines" in keys:
-            return "TimingData"
-        if "Status" in keys and "Utc" in keys and ("DriverNo" in keys or "RacingNumber" in keys):
-            return "Position.z"
-        if "SessionStatus" in keys or "StatusSeries" in keys:
-            return "SessionStatus"
-        if "Meeting" in keys or "MeetingName" in keys or "SessionName" in keys:
-            return "SessionInfo"
-        if "Messages" in keys or "Message" in keys:
-            return "RaceControlMessages"
-        if "TrackStatus" in keys:
-            return "TrackStatus"
-        if "AirTemp" in keys or "TrackTemp" in keys:
-            return "WeatherData"
-    return "unknown"
-
-
-def _record_many(records: Iterable[Any]) -> None:
-    now = _now()
-    normalized = [_unwrap_record(r) for r in records]
-    with _STATE_LOCK:
-        for item in normalized:
-            topic = str(item.get("topic") or "unknown")
-            _STATE["records"].append(item)
-            topic_rows = _STATE["recordsByTopic"].setdefault(topic, deque(maxlen=450))
-            topic_rows.append(item)
-            _STATE["latestByTopic"][topic] = item
-        if normalized:
-            _STATE["lastDataAt"] = now
-            _STATE["lastError"] = None
-
-
 def _runner() -> None:
     with _STATE_LOCK:
-        _STATE["running"] = True
-        _STATE["startedAt"] = _now()
-        _STATE["lastError"] = None
-
-    # Verify install once before the loop
+        _STATE.update({"running": True, "startedAt": _now(), "lastError": None})
     try:
-        from livef1.adapters import RealF1Client  # type: ignore  # noqa: F401
+        import livef1.adapters.signalrcore  # noqa: F401  (connection code we reuse)
+    except Exception as exc:
+        logger.error("livef1 package not available: %s", exc)
         with _STATE_LOCK:
-            _STATE["installed"] = True
-    except ImportError as exc:
-        logger.error("livef1 package not installed: %s", exc)
-        with _STATE_LOCK:
-            _STATE["installed"] = False
-            _STATE["running"] = False
-            _STATE["lastError"] = str(exc)
+            _STATE.update({"running": False, "lastError": f"livef1 not installed: {exc}"})
         return
 
     backoff = MIN_BACKOFF
@@ -237,57 +100,38 @@ def _runner() -> None:
         with _STATE_LOCK:
             if not _STATE.get("enabled", True):
                 break
-
-        # Only hold a SignalR connection open around real sessions. Outside a
-        # session window the F1 feed has nothing to send, and reconnecting
-        # every 30 s all week wastes CPU and spams the log.
+        # A replay owns the state while it runs.
+        if f1_live.replay_active():
+            _sleep_or_wake(10)
+            continue
+        # Only hold a connection open around real sessions.
         wait = seconds_until_connect_window()
         if wait > 0:
             with _STATE_LOCK:
                 _STATE["waitingUntil"] = _now() + wait
-            logger.info("LiveF1: no session in progress; next check in %.0f min", wait / 60)
+            logger.info("Live timing: no session in progress; next check in %.0f min", wait / 60)
             _sleep_or_wake(wait)
             continue
         with _STATE_LOCK:
             _STATE["waitingUntil"] = None
 
         connected_at = _now()
+        stop = threading.Event()
         try:
-            from livef1.adapters import RealF1Client  # type: ignore
-
-            client = RealF1Client(
-                topics=LIVEF1_TOPICS,
-                log_file_name=str(LIVEF1_LOG_FILE or "livef1_stream.json"),
-            )
-
-            @client.callback("f1_dashboard_bridge")
-            async def handle_data(records: Any) -> None:
-                try:
-                    if records is None:
-                        return
-                    if isinstance(records, (list, tuple, set)):
-                        _record_many(records)
-                    else:
-                        _record_many([records])
-                except Exception as exc:
-                    logger.exception("LiveF1 callback failed: %s", exc)
-                    with _STATE_LOCK:
-                        _STATE["lastError"] = str(exc)
-
-            logger.info("LiveF1: connecting to F1 live timing stream…")
-            client.run()  # blocks until stream ends or errors
-            logger.info("LiveF1: stream ended")
+            f1_live.run_live_once(stop)
+            logger.info("Live timing: connection closed")
         except Exception as exc:
-            logger.warning("LiveF1 stream error: %s", exc)
+            msg = f1_live.status().get("lastError") or str(exc)
+            logger.warning("Live timing connection failed: %s", msg)
             with _STATE_LOCK:
-                _STATE["lastError"] = str(exc)
+                _STATE["lastError"] = msg
+            if f1_live.status().get("auth") == "required":
+                # No anonymous access and no account: don't hammer the server.
+                _sleep_or_wake(15 * 60)
+                continue
 
-        # A connection that actually delivered data was healthy: start the
-        # backoff again from the minimum. Otherwise back off exponentially.
-        with _STATE_LOCK:
-            got_data = (_STATE.get("lastDataAt") or 0) >= connected_at
+        got_data = (f1_live.STATE.last_message_at or 0) >= connected_at
         backoff = MIN_BACKOFF if got_data else min(backoff * 2, MAX_BACKOFF)
-        logger.info("LiveF1: reconnecting in %.0fs", backoff)
         _sleep_or_wake(backoff)
 
     with _STATE_LOCK:
@@ -299,76 +143,62 @@ def ensure_started() -> None:
         with _STATE_LOCK:
             _STATE["enabled"] = False
         return
-
     with _STATE_LOCK:
         _STATE["enabled"] = True
         thread = _STATE.get("thread")
-        if thread and getattr(thread, "is_alive", lambda: False)():
+        if thread and thread.is_alive():
             return
-        thread = threading.Thread(target=_runner, name="livef1-stream", daemon=True)
+        thread = threading.Thread(target=_runner, name="f1-live", daemon=True)
         _STATE["thread"] = thread
         thread.start()
 
 
 def status() -> Dict[str, Any]:
     ensure_started()
+    live = f1_live.status()
+    last = live.get("lastMessageAt")
+    age = None if not last else max(0.0, _now() - float(last))
+    fresh = bool(age is not None and age <= float(LIVEF1_STALE_SECONDS))
     with _STATE_LOCK:
-        last_data_at = _STATE.get("lastDataAt")
-        age = None if not last_data_at else max(0.0, _now() - float(last_data_at))
-        topics_seen = sorted([k for k, v in _STATE.get("recordsByTopic", {}).items() if len(v)])
-        return {
-            "ok": True,
-            "enabled": bool(_STATE.get("enabled")),
-            "installed": _STATE.get("installed"),
-            "running": bool(_STATE.get("running")),
-            "startedAt": _STATE.get("startedAt"),
-            "lastDataAt": last_data_at,
-            "ageSeconds": age,
-            "fresh": bool(age is not None and age <= float(LIVEF1_STALE_SECONDS)),
-            "lastError": _STATE.get("lastError"),
-            "topicsConfigured": list(_STATE.get("topics") or []),
-            "topicsSeen": topics_seen,
-            "recordCount": len(_STATE.get("records") or []),
-            "idleUntil": _STATE.get("waitingUntil"),
-            "mode": "livef1_live" if age is not None and age <= float(LIVEF1_STALE_SECONDS) else "livef1_waiting",
-        }
-
-
-def snapshot() -> Dict[str, Any]:
-    ensure_started()
-    with _STATE_LOCK:
-        latest = deepcopy(_STATE.get("latestByTopic") or {})
-        by_topic = {
-            k: list(v)[-75:]
-            for k, v in (_STATE.get("recordsByTopic") or {}).items()
-        }
-    st = status()
+        base = {k: v for k, v in _STATE.items() if k != "thread"}
+    with f1_live.STATE.lock:
+        topics_seen = sorted(f1_live.STATE.topics)
     return {
-        **st,
-        "latestByTopic": latest,
-        "recordsByTopic": by_topic,
+        "ok": True,
+        "enabled": bool(base.get("enabled")),
+        "installed": base.get("lastError") is None or "not installed" not in str(base.get("lastError")),
+        "running": bool(base.get("running")),
+        "startedAt": base.get("startedAt"),
+        "lastDataAt": last,
+        "ageSeconds": age,
+        "fresh": fresh,
+        "lastError": live.get("lastError") or base.get("lastError"),
+        "topicsConfigured": live.get("topics") or [],
+        "topicsSeen": topics_seen,
+        "recordCount": live.get("messageCount", 0),
+        "idleUntil": base.get("waitingUntil"),
+        "auth": live.get("auth"),
+        "connected": live.get("connected"),
+        "positionsAvailable": live.get("positionsAvailable"),
+        "replay": live.get("replay"),
+        "feedMode": live.get("mode"),
+        "mode": ("replay" if live.get("mode") == "replay" and fresh else "livef1_live" if fresh else "livef1_waiting"),
     }
 
 
-def get_topic_records(topic: str, max_records: int = 100) -> List[Dict[str, Any]]:
-    ensure_started()
-    with _STATE_LOCK:
-        rows = list((_STATE.get("recordsByTopic") or {}).get(topic, []))[-max_records:]
-    return deepcopy(rows)
+def snapshot() -> Dict[str, Any]:
+    st = status()
+    with f1_live.STATE.lock:
+        latest = {k: deepcopy(v) for k, v in f1_live.STATE.topics.items() if k != "CarData"}
+    return {**st, "latestByTopic": latest}
 
 
 def get_latest_payload(topic: str) -> Any:
-    ensure_started()
-    with _STATE_LOCK:
-        item = deepcopy((_STATE.get("latestByTopic") or {}).get(topic))
-    if not item:
-        return None
-    return item.get("payload")
+    return f1_live.STATE.get(topic)
 
 
 def is_fresh() -> bool:
-    st = status()
-    return bool(st.get("fresh"))
+    return bool(status().get("fresh"))
 
 
 def _value_text(value: Any) -> str:
@@ -386,36 +216,26 @@ def _as_number(value: Any) -> Optional[int]:
     try:
         return int(float(str(value).strip()))
     except Exception:
-        logger.debug("Suppressed error in %s", __name__, exc_info=True)
         return None
 
 
 def extract_session_info() -> Dict[str, Any]:
-    payload = get_latest_payload("SessionInfo") or get_latest_payload("SessionData") or {}
-    if not isinstance(payload, dict):
+    info = get_latest_payload("SessionInfo") or {}
+    if not isinstance(info, dict):
         return {}
-    nested = payload.get("SessionInfo") if isinstance(payload.get("SessionInfo"), dict) else payload
-    meeting = nested.get("Meeting") if isinstance(nested.get("Meeting"), dict) else {}
-    session_name = (
-        nested.get("Name")
-        or nested.get("SessionName")
-        or nested.get("SessionType")
-        or payload.get("Name")
-        or payload.get("SessionName")
-        or "Live Session"
-    )
-    meeting_name = (
-        meeting.get("Name")
-        or meeting.get("OfficialName")
-        or nested.get("MeetingName")
-        or nested.get("MeetingOfficialName")
-        or payload.get("MeetingName")
-        or "Race Weekend"
-    )
+    meeting = info.get("Meeting") if isinstance(info.get("Meeting"), dict) else {}
+    lap = get_latest_payload("LapCount") or {}
+    track = get_latest_payload("TrackStatus") or {}
+    sess_status = get_latest_payload("SessionStatus") or {}
     return {
-        "sessionName": str(session_name),
-        "sessionType": str(nested.get("SessionType") or session_name),
-        "meeting": str(meeting_name),
+        "sessionName": str(info.get("Name") or info.get("Type") or "Live Session"),
+        "sessionType": str(info.get("Type") or info.get("Name") or ""),
+        "meeting": str(meeting.get("Name") or meeting.get("OfficialName") or "Race Weekend"),
+        "location": str(meeting.get("Location") or ""),
+        "currentLap": lap.get("CurrentLap") if isinstance(lap, dict) else None,
+        "totalLaps": lap.get("TotalLaps") if isinstance(lap, dict) else None,
+        "trackStatus": track.get("Message") if isinstance(track, dict) else None,
+        "sessionStatus": sess_status.get("Status") if isinstance(sess_status, dict) else None,
     }
 
 
@@ -425,66 +245,66 @@ def livef1_session_is_practice() -> bool:
     return "practice" in text or "fp1" in text or "fp2" in text or "fp3" in text
 
 
-def _extract_timing_lines_from_payload(payload: Any) -> Dict[str, Any]:
-    if not isinstance(payload, dict):
+def _current_tyre(app_line: Dict[str, Any]) -> Dict[str, Any]:
+    stints = app_line.get("Stints") if isinstance(app_line, dict) else None
+    if isinstance(stints, dict):
+        stints = [stints[k] for k in sorted(stints, key=lambda k: int(k) if str(k).isdigit() else 0)]
+    if not isinstance(stints, list) or not stints:
         return {}
-    if isinstance(payload.get("payload"), dict):
-        return _extract_timing_lines_from_payload(payload.get("payload"))
-    for key in ("Lines", "lines"):
-        if isinstance(payload.get(key), dict):
-            return payload.get(key) or {}
-    if isinstance(payload.get("TimingData"), dict):
-        return _extract_timing_lines_from_payload(payload.get("TimingData"))
-    return {}
-
-
-def _find_latest_timing_payload() -> Any:
-    payload = get_latest_payload("TimingData")
-    if payload:
-        return payload
-    # Some LiveF1 versions may not carry the topic name in the record object.
-    for item in reversed(get_topic_records("unknown", 200)):
-        payload = item.get("payload")
-        if _extract_timing_lines_from_payload(payload):
-            return payload
-    return None
+    last = stints[-1] or {}
+    return {"compound": last.get("Compound"), "age": last.get("TotalLaps"), "new": last.get("New")}
 
 
 def timing_rows() -> List[Dict[str, Any]]:
-    payload = _find_latest_timing_payload()
-    lines = _extract_timing_lines_from_payload(payload)
+    """Full timing table: merged TimingData + DriverList (names/teams) + TimingAppData (tyres)."""
+    timing = get_latest_payload("TimingData") or {}
+    lines = timing.get("Lines") if isinstance(timing, dict) else None
+    if not isinstance(lines, dict):
+        return []
+    drivers = get_latest_payload("DriverList") or {}
+    app_lines = (get_latest_payload("TimingAppData") or {}).get("Lines") or {}
     rows: List[Dict[str, Any]] = []
-    for raw_num, raw_line in lines.items():
-        if not isinstance(raw_line, dict):
+    for num, line in lines.items():
+        if not isinstance(line, dict):
             continue
-        line = raw_line
-        driver_no = line.get("RacingNumber") or line.get("DriverNo") or line.get("driver_number") or raw_num
-        position = line.get("Position") or line.get("Line") or line.get("position")
-        name = line.get("FullName") or line.get("BroadcastName") or line.get("Name") or f"Driver {driver_no}"
-        abbr = line.get("Tla") or line.get("TLA") or line.get("ShortName") or str(driver_no)
-        team = line.get("TeamName") or line.get("Team") or "Unknown"
-        interval = _value_text(line.get("IntervalToPositionAhead") or line.get("Interval") or line.get("GapToCarAhead"))
-        gap = _value_text(line.get("GapToLeader") or line.get("Gap") or line.get("TimeDiffToFastest"))
-        last_lap = _value_text(line.get("LastLapTime") or line.get("LastLap") or line.get("LapTime"))
-        best_lap = _value_text(line.get("BestLapTime") or line.get("BestLap") or line.get("BestLapTimeValue"))
-        sectors = line.get("Sectors") if isinstance(line.get("Sectors"), list) else []
-        sector_vals = []
-        for idx in range(3):
-            try:
-                sector_vals.append(_value_text(sectors[idx]))
-            except Exception:
-                logger.debug("Suppressed error in %s", __name__, exc_info=True)
-                sector_vals.append("—")
+        meta = drivers.get(num) if isinstance(drivers, dict) else None
+        meta = meta if isinstance(meta, dict) else {}
+        sectors = line.get("Sectors")
+        if isinstance(sectors, dict):
+            sectors = [sectors.get(str(i)) for i in range(3)]
+        sectors = sectors if isinstance(sectors, list) else []
+        sector_vals = [_value_text(sectors[i]) if i < len(sectors) else "—" for i in range(3)]
+        interval = line.get("IntervalToPositionAhead")
+        gap = line.get("GapToLeader")
+        if gap is None:  # practice / qualifying
+            gap = line.get("TimeDiffToFastest")
+            if isinstance(line.get("Stats"), list) and line["Stats"]:
+                gap = gap or line["Stats"][-1].get("TimeDiffToFastest")
+        tyre = _current_tyre(app_lines.get(num) or {})
+        team = meta.get("TeamName") or "Unknown"
+        name = meta.get("FullName") or meta.get("BroadcastName") or f"Driver {num}"
+        try:
+            from .utils import display_driver_name
+            name = display_driver_name(name)
+        except Exception:
+            pass
         rows.append({
-            "driverNumber": driver_no,
-            "position": _as_number(position) or len(rows) + 1,
-            "name": str(name),
-            "abbr": str(abbr),
-            "team": str(team),
-            "gapToBestText": gap if gap != "" else "—",
-            "interval": interval,
-            "lastLap": last_lap,
-            "bestLap": best_lap,
+            "driverNumber": line.get("RacingNumber") or num,
+            "position": _as_number(line.get("Position") or line.get("Line")) or 99,
+            "name": name,
+            "abbr": meta.get("Tla") or str(num),
+            "team": team,
+            "teamColour": ("#" + str(meta.get("TeamColour")).lstrip("#")) if meta.get("TeamColour") else None,
+            "gapToBestText": _value_text(gap) if gap not in (None, "") else "—",
+            "interval": _value_text(interval) if interval not in (None, "") else "—",
+            "lastLap": _value_text(line.get("LastLapTime")),
+            "bestLap": _value_text(line.get("BestLapTime")),
+            "laps": line.get("NumberOfLaps"),
+            "inPit": bool(line.get("InPit")),
+            "pitStops": line.get("NumberOfPitStops"),
+            "retired": bool(line.get("Retired") or line.get("Stopped")),
+            "tyre": tyre.get("compound"),
+            "tyreAge": tyre.get("age"),
             "sector1": sector_vals[0],
             "sector2": sector_vals[1],
             "sector3": sector_vals[2],
@@ -495,6 +315,19 @@ def timing_rows() -> List[Dict[str, Any]]:
     return rows
 
 
+def race_control_messages(limit: int = 8) -> List[Dict[str, Any]]:
+    rc = get_latest_payload("RaceControlMessages") or {}
+    msgs = rc.get("Messages") if isinstance(rc, dict) else None
+    if isinstance(msgs, dict):
+        msgs = [msgs[k] for k in sorted(msgs, key=lambda k: int(k) if str(k).isdigit() else 0)]
+    return [m for m in (msgs or []) if isinstance(m, dict)][-limit:][::-1]
+
+
+def _source_label() -> str:
+    st = f1_live.status()
+    return "REPLAY" if st.get("mode") == "replay" else ("F1 LIVE TIMING · F1 TV" if st.get("auth") == "f1tv" else "F1 LIVE TIMING")
+
+
 def build_live_timing_payload() -> Optional[Dict[str, Any]]:
     st = status()
     if not st.get("fresh"):
@@ -503,47 +336,57 @@ def build_live_timing_payload() -> Optional[Dict[str, Any]]:
     if not rows:
         return None
     info = extract_session_info()
+    tyre_col = {"SOFT": "#e8002d", "MEDIUM": "#f5c842", "HARD": "#d0d0d0", "INTERMEDIATE": "#00d47e", "WET": "#0077ff"}
     rows_html = (
         '<div class="timing-row-header">'
-        '<div>POS</div>'
-        '<div>DRIVER</div>'
-        '<div class="r">GAP TO AHEAD</div>'
-        '<div class="r">GAP TO LEADER</div>'
-        '<div class="r">LAST LAP</div>'
+        '<div>POS</div><div>DRIVER</div><div class="r">INTERVAL</div>'
+        '<div class="r">GAP / TO BEST</div><div class="r">LAST LAP · TYRE</div>'
         '</div>'
     )
     for row in rows:
+        tyre = str(row.get("tyre") or "")
+        tyre_html = (f' <span style="color:{tyre_col.get(tyre.upper(), "var(--muted)")};font-weight:700;">'
+                     f'{_escape(tyre[:1])}{_escape(row.get("tyreAge") or "")}</span>') if tyre else ""
+        flag = " · PIT" if row.get("inPit") else (" · OUT" if row.get("retired") else "")
+        colour = row.get("teamColour") or "var(--border)"
         rows_html += f"""
         <div class="timing-row">
-            <div class="timing-pos">{row.get('position', '—')}</div>
-            <div class="timing-driver">{_escape(row.get('abbr') or row.get('driverNumber') or '')}</div>
+            <div class="timing-pos">{_escape(row.get('position', '—'))}</div>
+            <div class="timing-driver" style="border-left:3px solid {_escape(colour)};padding-left:6px;">{_escape(row.get('abbr'))}<span style="color:var(--muted);font-size:10px;">{_escape(flag)}</span></div>
             <div class="timing-gap">{_escape(row.get('interval') or '—')}</div>
             <div class="timing-interval">{_escape(row.get('gapToBestText') or '—')}</div>
-            <div class="timing-stint">LAST { _escape(row.get('lastLap') or '—') }</div>
+            <div class="timing-stint">{_escape(row.get('lastLap') or '—')}{tyre_html}</div>
         </div>
         """
+    rc = race_control_messages(6)
+    if rc:
+        rows_html += '<div class="rc-feed" style="margin-top:14px;"><div class="timing-row-header"><div>RACE CONTROL</div></div>'
+        for m in rc:
+            rows_html += f'<div class="rc-msg"><span class="rc-time">{_escape(str(m.get("Utc", ""))[11:19])}</span> {_escape(m.get("Message", ""))}</div>'
+        rows_html += '</div>'
+    lap = f"LAP {info.get('currentLap')}/{info.get('totalLaps')}" if info.get("currentLap") else ""
     return {
         "ok": True,
         "isLive": True,
-        "isAuthenticLive": True,
-        "mode": "livef1_live",
-        "provider": "LiveF1",
-        "dataSourceLabel": "LIVEF1 LIVE",
+        "isAuthenticLive": st.get("mode") != "replay",
+        "isReplay": st.get("mode") == "replay",
+        "mode": st.get("mode"),
+        "provider": "F1 Live Timing",
+        "dataSourceLabel": " · ".join(x for x in (_source_label(), lap, info.get("trackStatus") or "") if x),
         "sessionName": info.get("sessionName") or "Live Session",
         "meeting": info.get("meeting") or "Race Weekend",
         "contentHtml": rows_html,
         "drivers": rows,
+        "raceControl": rc,
         "generatedAt": time.time(),
         "cachedFrame": False,
-        "confidencePct": 88,
+        "confidencePct": 90,
     }
 
 
 def build_practice_payload() -> Optional[Dict[str, Any]]:
     st = status()
-    if not st.get("fresh"):
-        return None
-    if not livef1_session_is_practice():
+    if not st.get("fresh") or not livef1_session_is_practice():
         return None
     rows = timing_rows()
     if not rows:
@@ -552,11 +395,11 @@ def build_practice_payload() -> Optional[Dict[str, Any]]:
     return {
         "ok": True,
         "isLive": True,
-        "isAuthenticLive": True,
-        "mode": "livef1_live",
-        "provider": "LiveF1",
-        "dataAgeLabel": "LIVEF1 LIVE",
-        "dataSourceLabel": "LIVEF1 LIVE",
+        "isAuthenticLive": st.get("mode") != "replay",
+        "mode": st.get("mode"),
+        "provider": "F1 Live Timing",
+        "dataAgeLabel": _source_label(),
+        "dataSourceLabel": _source_label(),
         "sessionName": info.get("sessionName") or "Practice",
         "sessionType": info.get("sessionType") or "Practice",
         "meeting": info.get("meeting") or "Race Weekend",
@@ -569,55 +412,21 @@ def build_practice_payload() -> Optional[Dict[str, Any]]:
     }
 
 
-def _position_payloads() -> List[Dict[str, Any]]:
-    candidates: List[Any] = []
-    latest = get_latest_payload("Position.z")
-    if latest is not None:
-        candidates.append(latest)
-    for item in get_topic_records("Position.z", 75):
-        candidates.append(item.get("payload"))
-    for item in get_topic_records("unknown", 150):
-        payload = item.get("payload")
-        if isinstance(payload, dict) and ({"X", "Y"}.issubset(payload.keys()) or {"x", "y"}.issubset(payload.keys())):
-            candidates.append(payload)
-
-    rows: List[Dict[str, Any]] = []
-    for payload in candidates:
-        if isinstance(payload, list):
-            iterable = payload
-        elif isinstance(payload, dict) and isinstance(payload.get("Entries"), list):
-            iterable = payload.get("Entries") or []
-        elif isinstance(payload, dict):
-            iterable = [payload]
-        else:
-            iterable = []
-        for r in iterable:
-            if not isinstance(r, dict):
-                continue
-            x = r.get("X", r.get("x"))
-            y = r.get("Y", r.get("y"))
-            dn = r.get("DriverNo") or r.get("RacingNumber") or r.get("driver_number") or r.get("DriverNumber")
-            if x is None or y is None or dn is None:
-                continue
-            rows.append({
-                "driver_number": dn,
-                "x": x,
-                "y": y,
-                "date": r.get("Utc") or r.get("date") or r.get("timestamp"),
-            })
-    # Keep one latest row per driver by append order.
-    latest_by_dn: Dict[Any, Dict[str, Any]] = {}
-    for row in rows:
-        latest_by_dn[row.get("driver_number")] = row
-    return list(latest_by_dn.values())
-
-
 def live_location_rows() -> List[Dict[str, Any]]:
-    st = status()
-    if not st.get("fresh"):
+    if not status().get("fresh"):
         return []
-    return _position_payloads()
+    with f1_live.STATE.lock:
+        return [dict(v) for v in f1_live.STATE.positions.values()]
+
+
+def live_map_frame() -> Optional[Dict[str, Any]]:
+    """Cars + outline in one shared scale, or None when no positions."""
+    if not status().get("fresh"):
+        return None
+    frame = f1_live.STATE.map_frame()
+    return frame if frame.get("cars") else None
 
 
 def _escape(value: Any) -> str:
-    return str(value if value is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return (str(value if value is not None else "").replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>F1 2026 — AI Championship Predictor</title>
+    <title>F1 {{ season }} — AI Championship Predictor</title>
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-4QN1DC4Y3C"></script>
     <script>
@@ -20,7 +20,7 @@
         href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;600&family=Barlow+Condensed:wght@300;400;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=5">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=14">
     <script>
         window.onerror = function (msg, src, line, col, err) {
             const ls = document.getElementById('loading-screen');
@@ -40,7 +40,7 @@
     <div id="toast-container"></div>
     <!-- ══ LOADING SCREEN ══ -->
     <div id="loading-screen">
-        <div class="ls-title">F1 2026</div>
+        <div class="ls-title">F1 {{ season }}</div>
         <div class="ls-sub">Championship Predictor · Loading Live Data</div>
 
         <div class="ls-track" id="ls-track-container">
@@ -135,7 +135,7 @@
             <div class="hdr-logo-sep"></div>
             <div>
                 <div class="header-title">Championship Predictor</div>
-                <div class="header-sub">2026 &middot; AI &middot; Live Data &middot; by Suzz</div>
+                <div class="header-sub">{{ season }} &middot; AI &middot; Live Data &middot; by Suzz</div>
             </div>
         </div>
 
@@ -294,7 +294,7 @@
             <div id="panel-predict" class="panel active">
                 <div class="pred-hdr">
                     <div>
-                        <div class="pred-title">2026 <span>CHAMPIONSHIP</span><br>PREDICTION ENGINE</div>
+                        <div class="pred-title">{{ season }} <span>CHAMPIONSHIP</span><br>PREDICTION ENGINE</div>
                         <div class="pred-sub" id="pred-sub-label">BAYESIAN MONTE CARLO · <span
                                 id="pred-runs-label">50,000</span> RUNS · BOX-MULLER GAUSSIAN · CIRCUIT PHYSICS + LIVE
                             DATA
@@ -347,7 +347,7 @@
                         <div class="ai-txt">
                             <p>Click <strong>PREDICT</strong> to simulate the next race using circuit characteristics,
                                 driver skill
-                                priors and live 2026 form.</p>
+                                priors and live {{ season }} form.</p>
                         </div>
                     </div>
                 </div>
@@ -421,17 +421,69 @@
                         <div class="offsession-label" id="offsession-last-title">LAST SESSION</div>
                         <div id="offsession-last"></div>
                         <div class="offsession-title-status" id="offsession-title-status"></div>
+                        <div class="replay-start-row">
+                            <button class="offsession-replay" id="offsession-replay-btn" hidden onclick="startReplay(this)">▶ Replay last session</button>
+                            <label class="replay-speed-pick" for="replay-speed-select">Speed
+                                <select id="replay-speed-select">
+                                    <option value="1">1× (real time)</option>
+                                    <option value="2">2×</option>
+                                    <option value="5">5×</option>
+                                    <option value="10" selected>10×</option>
+                                    <option value="20">20×</option>
+                                    <option value="30">30×</option>
+                                    <option value="60">60×</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="replay-picker" id="replay-picker">
+                            <div class="replay-picker-label">OR REPLAY ANY SESSION</div>
+                            <div class="replay-picker-row">
+                                <select id="replay-pick-year" aria-label="Season" onchange="loadReplayCatalog(this.value)"></select>
+                                <select id="replay-pick-race" aria-label="Race" onchange="fillReplaySessions()"><option>Loading…</option></select>
+                                <select id="replay-pick-session" aria-label="Session"></select>
+                                <button class="offsession-replay" id="replay-pick-btn" onclick="startPickedReplay(this)" disabled>▶ Replay</button>
+                            </div>
+                        </div>
+                        <div class="replay-meter" id="replay-meter" hidden>
+                            <div class="replay-meter-track"><div class="replay-meter-fill" id="replay-meter-fill"></div></div>
+                            <div class="replay-meter-text" id="replay-meter-text"></div>
+                        </div>
+                        <div class="offsession-muted" id="offsession-replay-msg" style="margin-top:6px;"></div>
                     </div>
                 </div>
                 <div class="live-map-card" id="live-map-card">
                     <div class="live-map-header">
                         <div>
                             <div class="live-map-title">LIVE TRACK MAP</div>
-                            <div class="live-map-sub">ACTUAL TRACK SHAPE · OPENF1 LOCATION STREAM</div>
+                            <div class="live-map-sub">TRACK TRACED FROM CAR POSITIONS · F1 LIVE TIMING</div>
                         </div>
-                        <div id="live-map-status" class="live-map-status">waiting</div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <button class="offsession-replay" id="stop-replay-btn" onclick="stopReplay()" style="margin:0;padding:4px 10px;">■ Stop replay</button>
+                            <div id="live-map-status" class="live-map-status">waiting</div>
+                        </div>
                     </div>
 
+                    <div class="replay-meter replay-play" id="replay-play" hidden>
+                        <div class="replay-scrub" id="replay-scrub" tabindex="0" role="slider" aria-label="Replay position"
+                             aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" title="Drag to jump to any point · ← / → = 30 s, Shift = 5 min">
+                            <div class="replay-meter-track"><div class="replay-buffered" id="replay-buffered"></div><div class="replay-meter-fill" id="replay-play-fill"></div></div>
+                            <div class="replay-thumb" id="replay-thumb"></div>
+                            <div class="replay-scrub-tip" id="replay-scrub-tip" hidden></div>
+                        </div>
+                        <div class="replay-play-row">
+                            <div class="replay-meter-text" id="replay-play-text"></div>
+                            <div class="replay-controls" role="group" aria-label="Replay speed">
+                                <button class="replay-ctl" id="replay-pause-btn" onclick="toggleReplayPause()" title="Pause / resume">❚❚</button>
+                                <button class="replay-ctl" data-speed="1" onclick="setReplaySpeed(1)">1×</button>
+                                <button class="replay-ctl" data-speed="2" onclick="setReplaySpeed(2)">2×</button>
+                                <button class="replay-ctl" data-speed="5" onclick="setReplaySpeed(5)">5×</button>
+                                <button class="replay-ctl" data-speed="10" onclick="setReplaySpeed(10)">10×</button>
+                                <button class="replay-ctl" data-speed="20" onclick="setReplaySpeed(20)">20×</button>
+                                <button class="replay-ctl" data-speed="30" onclick="setReplaySpeed(30)">30×</button>
+                                <button class="replay-ctl" data-speed="60" onclick="setReplaySpeed(60)">60×</button>
+                            </div>
+                        </div>
+                    </div>
                     <div id="live-track-map" class="live-track-map">
                         <svg id="live-track-svg" class="live-track-svg" viewBox="0 0 1000 700"
                             preserveAspectRatio="xMidYMid meet">
@@ -616,7 +668,7 @@
                     <div id="quali-pred-content">
                         <div class="ai-txt">
                             <p>Click <strong>PREDICT Q3</strong> to simulate the qualifying session using driver skill
-                                priors, circuit characteristics and current 2026 form.</p>
+                                priors, circuit characteristics and current {{ season }} form.</p>
                             <p>The engine simulates 10,000 qualifying laps per driver with lap-time variance, traffic
                                 stacks, and circuit-specific modifiers to predict the Q3 grid order.</p>
                         </div>
@@ -629,7 +681,7 @@
                 <div class="pred-hdr">
                     <div>
                         <div class="pred-title">TEAM <span>IMPROVEMENT</span><br>ANALYSIS</div>
-                        <div class="pred-sub">ENGINEERING RECOMMENDATIONS · BASED ON 2026 DATA</div>
+                        <div class="pred-sub">ENGINEERING RECOMMENDATIONS · BASED ON {{ season }} DATA</div>
                         <div style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:3px;" id="pace-src">
                             PACE RATINGS:
                             LOADING…</div>
@@ -650,7 +702,7 @@
                         <div class="ai-txt">
                             <p>Click <strong>VIEW ANALYSIS</strong> for detailed engineering recommendations for all 11
                                 constructors
-                                based on 2026 race data.</p>
+                                based on {{ season }} race data.</p>
                         </div>
                     </div>
                 </div>
@@ -705,14 +757,14 @@
 
             <!-- DATA -->
             <div id="panel-data" class="panel">
-                <div class="pred-title" style="margin-bottom:6px;">2026 <span>DATASET</span></div>
+                <div class="pred-title" style="margin-bottom:6px;">{{ season }} <span>DATASET</span></div>
                 <div
                     style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:18px;font-family:'Barlow Condensed',sans-serif;">
                     LAST UPDATED: <span id="lu-data" style="color:var(--text);">—</span></div>
                 <div class="data-grid">
                     <div class="data-card">
                         <div class="dc-title">Season Overview</div>
-                        <div class="st-row"><span class="st-key">Season</span><span class="st-val hl">2026</span></div>
+                        <div class="st-row"><span class="st-key">Season</span><span class="st-val hl">{{ season }}</span></div>
                         <div class="st-row"><span class="st-key">Total Races</span><span class="st-val">24 (2
                                 cancelled)</span>
                         </div>
@@ -721,8 +773,10 @@
                         <div class="st-row"><span class="st-key">Sprint Weekends</span><span class="st-val">6 — CHN MIA
                                 CAN GBR NED
                                 SGP</span></div>
+                        {% if season == 2026 %}
                         <div class="st-row"><span class="st-key">New Race</span><span class="st-val hl">Madrid (replaces
                                 Imola)</span></div>
+                        {% endif %}
                         <div class="st-row"><span class="st-key">Regulation Era</span><span class="st-val hl">NEW
                                 2026</span></div>
                         <div class="st-row"><span class="st-key">Aerodynamics</span><span class="st-val hl">Active Aero
@@ -796,7 +850,7 @@
                     </div>
 
                     <div class="data-card">
-                        <div class="dc-title">Race Results 2026</div>
+                        <div class="dc-title">Race Results {{ season }}</div>
                         <div class="st-row"><span class="st-key">AUS Winner</span><span class="st-val hl">Russell
                                 (Mercedes)</span>
                         </div>
@@ -829,10 +883,10 @@
                         <div class="st-row"><span class="st-key">Driver Skill Prior</span><span class="st-val">Career
                                 talent rating
                                 (0–1)</span></div>
-                        <div class="st-row"><span class="st-key">Team Pace Prior</span><span class="st-val hl">2026 car
+                        <div class="st-row"><span class="st-key">Team Pace Prior</span><span class="st-val hl">{{ season }} car
                                 performance
                                 rating</span></div>
-                        <div class="st-row"><span class="st-key">Live Evidence</span><span class="st-val">2026 pts/race
+                        <div class="st-row"><span class="st-key">Live Evidence</span><span class="st-val">{{ season }} pts/race
                                 — updates
                                 each race</span></div>
                         <div class="st-row"><span class="st-key">Blend at R2</span><span class="st-val hl">~91% prior ·
@@ -852,7 +906,7 @@
                                 per-driver upset</span></div>
                         <div class="st-row"><span class="st-key">Reliability</span><span class="st-val hl">Per-driver
                                 DNF rates
-                                (2026)</span></div>
+                                ({{ season }})</span></div>
                         <div class="st-row"><span class="st-key">Safety Car</span><span class="st-val">35% per race +
                                 22% VSC</span>
                         </div>
@@ -862,8 +916,7 @@
                         <div class="st-row"><span class="st-key">Sprint scoring</span><span
                                 class="st-val">8-7-6-5-4-3-2-1 top
                                 8</span></div>
-                        <div class="st-row"><span class="st-key">Sprint weekends</span><span class="st-val hl">6 in
-                                2026</span>
+                        <div class="st-row"><span class="st-key">Sprint weekends</span><span class="st-val hl">{{ sprint_count if sprint_count else "—" }} in {{ season }}</span>
                         </div>
                         <div class="st-row"><span class="st-key">Active Aero</span><span class="st-val">SM all drivers ·
                                 OM +0.5MJ
@@ -947,7 +1000,7 @@
             <div id="panel-h2h" class="panel">
                 <div class="pred-title" style="margin-bottom:4px;">HEAD <span>TO HEAD</span></div>
                 <div style="font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:6px;">DRIVER BATTLE
-                    COMPARISON — 2026</div>
+                    COMPARISON — {{ season }}</div>
                 <div
                     style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:18px;font-family:'Barlow Condensed',sans-serif;">
                     LAST UPDATED: <span id="lu-h2h" style="color:var(--text);">—</span></div>
@@ -972,7 +1025,7 @@
                 <div style="margin-top:24px;">
                     <div
                         style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);margin-bottom:14px;">
-                        TEAM MATE BATTLES — 2026</div>
+                        TEAM MATE BATTLES — {{ season }}</div>
                     <div id="h2h-teammates"></div>
                 </div>
             </div>
@@ -1002,7 +1055,7 @@
                 <div class="pred-hdr">
                     <div>
                         <div class="pred-title">🌟 <span>ROOKIE</span><br>TRACKER</div>
-                        <div class="pred-sub">CLASS OF 2026 · TEAMMATE BENCHMARKS · PERFORMANCE INDEX</div>
+                        <div class="pred-sub">CLASS OF {{ season }} · TEAMMATE BENCHMARKS · PERFORMANCE INDEX</div>
                         <div
                             style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:6px;font-family:'Barlow Condensed',sans-serif;">
                             LAST UPDATED: <span id="lu-rookies" style="color:var(--text);">—</span></div>
@@ -1042,7 +1095,7 @@
 
                 <div class="pred-title" style="margin-bottom:4px;">PACE <span>ANALYSIS</span></div>
                 <div style="font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:6px;">CHAMPIONSHIP POINTS
-                    PROGRESSION — 2026</div>
+                    PROGRESSION — {{ season }}</div>
                 <div
                     style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:18px;font-family:'Barlow Condensed',sans-serif;">
                     LAST UPDATED: <span id="lu-pace" style="color:var(--text);">—</span></div>
@@ -1080,18 +1133,18 @@
         </div>
     </div>
 
-    <script src="/static/js/app/core.js?v=7"></script>
-    <script src="/static/js/app/data.js?v=7"></script>
-    <script src="/static/js/app/standings.js?v=7"></script>
-    <script src="/static/js/app/live-timing.js?v=7"></script>
-    <script src="/static/js/app/predictions.js?v=7"></script>
-    <script src="/static/js/app/sessions.js?v=7"></script>
-    <script src="/static/js/app/insights.js?v=7"></script>
+    <script src="/static/js/app/core.js?v=9"></script>
+    <script src="/static/js/app/data.js?v=10"></script>
+    <script src="/static/js/app/standings.js?v=10"></script>
+    <script src="/static/js/app/live-timing.js?v=15"></script>
+    <script src="/static/js/app/predictions.js?v=10"></script>
+    <script src="/static/js/app/sessions.js?v=9"></script>
+    <script src="/static/js/app/insights.js?v=10"></script>
 
 
-    <script src="/static/js/monte-carlo.js?v=3"></script>
+    <script src="/static/js/monte-carlo.js?v=4"></script>
 
-    <script src="/static/js/tyres.js?v=3"></script>
+    <script src="/static/js/tyres.js?v=4"></script>
 </body>
 
 </html>

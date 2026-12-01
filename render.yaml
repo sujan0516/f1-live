@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ham-f1-live
+    name: f1-live
     runtime: docker
     dockerfilePath: ./Dockerfile
     branch: main

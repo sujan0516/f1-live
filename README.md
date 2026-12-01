@@ -54,6 +54,30 @@ Open pages check `/api/season-signature` every 10 minutes and reload themselves 
 
 Season-wide data is fetched page by page: Jolpica returns at most 100 rows per request. The last good copy is saved to `data/season_cache_<year>.json` so a restart without internet still shows the latest known state.
 
+## Live data
+
+During a session the app connects to F1's live timing feed (only from 30 minutes before to 30 minutes after each session).
+
+| Data | Needs |
+|---|---|
+| Timing table, gaps, intervals, last laps, sectors, tyres, pit stops, race control, track status, lap count, weather | Nothing — public feed |
+| Car positions (live map) and car telemetry | An **F1 TV** subscription (Access or higher). F1 stopped sending these publicly at the 2025 Dutch GP |
+
+To add F1 TV: copy `.env.example` to `.env` and fill in `F1_USERNAME` / `F1_PASSWORD` (or on Render, set them as environment variables). The app signs in once, keeps the token in `~/.livef1/`, and never asks for a password interactively. Without an account the map explains that positions need F1 TV while the timing table runs normally.
+
+`/api/livef1/status` shows what the feed is doing (`auth`: `none` / `f1tv` / `required` if F1 ever refuses anonymous connections).
+
+### Replay a past session
+
+To test the live screen outside a race weekend, replay a session from F1's public archive through it: open **Race Weekend → Live Timing** and click **▶ Replay …** (admin only on a public site), or:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/replay/start?meeting=Qatar&session=Race&speed=10"
+curl -X POST http://127.0.0.1:8000/api/replay/stop
+```
+
+`speed` is 1–60× real time; `startMinute` skips ahead. If the archive withholds car positions, the map uses OpenF1's free historical positions instead.
+
 ## Project layout
 
 ```
@@ -64,7 +88,8 @@ f1_app/
   season_data.py           live season: calendar, results, standings, driver/team/track stats
   schedule.py              real session timetable (OpenF1 → Jolpica → disk cache)
   race_context.py          current/next/last session, isLive
-  livef1_provider.py       live SignalR client (schedule-aware reconnects)
+  f1_live.py               F1 live feed: merges change messages, decodes positions, traces the track, replays
+  livef1_provider.py       when to connect (session windows) + timing table / map for the pages
   predictions.py           Monte Carlo championship model
   prediction_refresher.py  background thread that keeps predictions warm
   clinch.py                exact title arithmetic for the remaining rounds

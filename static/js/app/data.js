@@ -127,7 +127,8 @@ function updateNextRaceCountdown() {
     if (!nextRace || !countdownEl) return;
 
     // Real race start from the live calendar; the fixed table is only a fallback.
-    const dateStr = nextRace.raceStart || EVENT_DATES_2026[nextRace.n];
+    // (the fixed table is the 2026 calendar, so only use it in 2026)
+    const dateStr = nextRace.raceStart || (CURRENT_SEASON === 2026 ? EVENT_DATES_2026[nextRace.n] : null);
     if (!dateStr) {
         countdownEl.textContent = 'TBD';
         lblEl.textContent = 'NEXT RACE';

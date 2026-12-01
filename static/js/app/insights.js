@@ -35,7 +35,7 @@ function renderTrackProfile(code) {
       <span style="font-size:22px;line-height:1;">🚫</span>
       <div>
 <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;letter-spacing:2px;color:#e74c3c;margin-bottom:4px;">RACE CANCELLED</div>
-<div style="font-size:11px;color:var(--muted);line-height:1.5;">This Grand Prix has been removed from the 2026 calendar. Circuit information is shown below for reference.</div>
+<div style="font-size:11px;color:var(--muted);line-height:1.5;">This Grand Prix has been removed from the ${CURRENT_SEASON} calendar. Circuit information is shown below for reference.</div>
       </div>
     </div>` : '';
 

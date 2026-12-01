@@ -1,6 +1,14 @@
 from pathlib import Path
 import os
 
+# Load settings from a .env file in the project folder (e.g. F1_USERNAME,
+# F1_PASSWORD, F1_ADMIN_TOKEN). Real environment variables take precedence.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+except Exception:  # python-dotenv is optional
+    pass
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"

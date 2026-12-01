@@ -320,6 +320,77 @@ def driver_season_stats(season: dict[str, Any] | None = None) -> dict[str, dict[
     return stats
 
 
+def current_lineup(season: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Who is on the grid right now: each team's drivers at the latest weekend.
+
+    Uses the newest round that has any entries (qualifying, sprint or race),
+    so a mid-season swap or a reserve standing in shows up as soon as they
+    take part in a session that counts, and a regular who comes back replaces
+    the stand-in at the next one."""
+    season = season or load_season()
+    by_round: dict[int, dict[str, dict[str, Any]]] = {}
+    for key, rows_key in (("results", "Results"), ("sprints", "SprintResults"), ("qualifying", "QualifyingResults")):
+        for race in season.get(key) or []:
+            rnd = int(race.get("round") or 0)
+            for r in race.get(rows_key) or []:
+                d = r.get("Driver") or {}
+                did = d.get("driverId")
+                if not did:
+                    continue
+                by_round.setdefault(rnd, {})[did] = {
+                    "driverId": did, "fullName": driver_full_name(d), "familyName": d.get("familyName"),
+                    "label": f"{driver_full_name(d)} (#{d.get('permanentNumber', '?')})",
+                    "team": canonical_team((r.get("Constructor") or {}).get("name")), "round": rnd}
+    if not by_round:
+        return {"round": None, "active": [], "byTeam": {}, "drivers": {}}
+    latest = max(by_round)
+    by_team: dict[str, list[str]] = {}
+    for e in by_round[latest].values():
+        by_team.setdefault(e["team"], []).append(e["driverId"])
+    # A team missing from the newest round keeps its line-up from its own latest round.
+    for rnd in sorted(by_round, reverse=True):
+        for e in by_round[rnd].values():
+            if e["team"] not in by_team:
+                by_team.setdefault(e["team"], [])
+        for team in [t for t, v in by_team.items() if not v]:
+            by_team[team] = [e["driverId"] for e in by_round[rnd].values() if e["team"] == team]
+    active = sorted({d for v in by_team.values() for d in v})
+    last_seen: dict[str, dict[str, Any]] = {}
+    for rnd in sorted(by_round):
+        for did, e in by_round[rnd].items():
+            last_seen[did] = e
+    return {"round": latest, "active": active, "byTeam": by_team, "drivers": last_seen}
+
+
+def active_name_keys(lineup: dict[str, Any]) -> tuple[set[str], set[str], dict[str, int]]:
+    """Folded full names, family names and family-name counts of the current grid
+    (for matching driver names coming from other sources)."""
+    from .utils import display_driver_name
+    full, fam, count = set(), set(), {}
+    for did in lineup.get("active") or []:
+        e = (lineup.get("drivers") or {}).get(did) or {}
+        for n in (e.get("fullName"), display_driver_name(e.get("fullName"))):
+            if n:
+                full.add(fold(n))
+        f = fold(e.get("familyName"))
+        if f:
+            fam.add(f)
+            count[f] = count.get(f, 0) + 1
+    return full, fam, count
+
+
+def is_on_current_grid(name: Any, keys: tuple[set[str], set[str], dict[str, int]]) -> bool:
+    from .utils import display_driver_name
+    full, fam, count = keys
+    if not full:
+        return True  # no line-up known: treat everyone as racing
+    n = fold(name)
+    if n in full or fold(display_driver_name(name)) in full:
+        return True
+    last = n.split(" ")[-1] if n else ""
+    return bool(last) and last in fam and count.get(last) == 1
+
+
 def team_season_stats(season: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """Per-constructor 2026 numbers keyed by Jolpica constructor name."""
     season = season or load_season()
@@ -406,7 +477,8 @@ def season_signature(season: dict[str, Any] | None = None) -> str:
     season = season or load_season()
     cal = [(r["n"], r.get("raceStart"), bool(r.get("done"))) for r in calendar(season)]
     teams = sorted((k, v.get("team")) for k, v in driver_season_stats(season).items())
-    blob = json.dumps([cal, teams], sort_keys=True, default=str)
+    grid = sorted((team, sorted(ids)) for team, ids in current_lineup(season)["byTeam"].items())
+    blob = json.dumps([cal, teams, grid], sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
 
@@ -644,6 +716,28 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
             team_map[fold(s["familyName"]).replace(" ", "_")] = team
         team_map[s["driverId"]] = team
 
+    # Who is on the grid now (handles mid-season swaps and reserves standing in).
+    lineup = current_lineup(season)
+    active_ids = set(lineup["active"])
+    boot["CURRENT_LINEUP"] = {"round": lineup["round"], "byTeam": {
+        team: [lineup["drivers"][d]["label"] for d in ids] for team, ids in lineup["byTeam"].items()}}
+    for d in db.values():
+        did = d.get("driverId")
+        if did not in dstats and did not in lineup["drivers"]:
+            continue  # not part of this season
+        seen = lineup["drivers"].get(did) or {}
+        if not active_ids or did in active_ids:
+            d["active"] = True
+            d["seatStatus"] = "Race seat"
+        else:
+            d["active"] = False
+            d["seatStatus"] = (f"Not on the current grid · last raced round {seen.get('round')} for {seen.get('team')}"
+                               if seen else "Not on the current grid")
+    if boot.get("FB_DRIVERS"):
+        keys = active_name_keys(lineup)
+        for row in boot["FB_DRIVERS"]:
+            row["active"] = is_on_current_grid(row["name"], keys)
+
     # Team colours as published by OpenF1 for the latest session (new teams,
     # livery changes). Missing on failure; the front-end keeps its defaults.
     colours = _live_team_colours()
@@ -708,7 +802,9 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
             "season2026": {k: s[k] for k in ("pos", "pts", "wins", "pod", "poles", "races")},
         })
         if s["drivers"]:
-            t["drivers2026"] = s["drivers"]
+            current = boot.get("CURRENT_LINEUP", {}).get("byTeam", {}).get(key)
+            t["drivers2026"] = current or s["drivers"]          # current line-up
+            t["otherDrivers"] = [x for x in s["drivers"] if current and x not in current]  # stand-ins / replaced
         if key == team_champion and t.get("_titleCountedFor") != year:
             t["championships"] = int(t.get("championships") or 0) + 1
             t["_titleCountedFor"] = year

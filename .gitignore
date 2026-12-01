@@ -37,3 +37,5 @@ data/*.tmp
 diagnose_output.json
 data/season_cache_*.json
 data/career_cache_*.json
+!.env.example
+data/headshots_seen.json

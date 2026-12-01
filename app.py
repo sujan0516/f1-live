@@ -6,7 +6,7 @@ import atexit
 import time
 from flask import render_template
 from f1_app import create_app
-from f1_app.config import DATA_DIR
+from f1_app.config import DATA_DIR, CURRENT_F1_YEAR
 from f1_app import standings_refresher
 from f1_app import prediction_refresher
 
@@ -55,9 +55,15 @@ def _get_boot() -> dict:
 
 @app.get("/")
 def index():
+    boot = _get_boot()
+    season = int(boot.get("SEASON_YEAR") or CURRENT_F1_YEAR)
+    schedule = boot.get("RACE_SCHEDULE") or []
+    sprints = sum(1 for r in schedule if isinstance(r, dict) and (r.get("sprint") or r.get("isSprint") or r.get("hasSprint")))
     return render_template(
         "indexsp_python_backend.html",
-        bootstrap=_get_boot()
+        bootstrap=boot,
+        season=season,          # every year label on the page follows the season automatically
+        sprint_count=sprints,
     )
 
 @app.get("/indexsp_python_backend.html")
