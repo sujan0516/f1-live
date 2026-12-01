@@ -1,0 +1,3 @@
+{
+  "_help": "Add new superlicence penalty points here (no public feed publishes them). Each entry drops off automatically 12 months after 'date'. Example: \"Kimi Antonelli\": [{\"event\": \"Qatar GP 2026\", \"points\": 2, \"reason\": \"collision w/ Russell\", \"date\": \"2026-11-29\"}]. Names must match the driver's name in the app."
+}

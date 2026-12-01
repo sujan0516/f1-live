@@ -146,7 +146,9 @@ def blend_reliability(races: list[dict[str, Any]], priors: dict[str, float], rac
 def build_live_2026_stats_backend(payload: dict[str, Any]) -> dict[str, Any]:
     race_schedule = payload.get('raceSchedule') or []
     reliability_priors = payload.get('reliabilityPriors') or payload.get('reliability') or {}
-    stand_json = safe_http_json(f'{JOLPICA}/{CURRENT_F1_YEAR}/driverStandings.json', timeout=7.0)
+    # Standings from the cached season (one source for every panel; no extra request to rate-limit).
+    from .season_data import load_season
+    stand_json = {'MRData': {'StandingsTable': {'StandingsLists': [{'DriverStandings': load_season().get('driverStandings') or []}]}}}
     results_json = season_payload('results')
     qual_json = season_payload('qualifying')
     sprint_json = season_payload('sprint')
@@ -336,7 +338,7 @@ def get_standings_data():
         c_list = (c_lists[0] or {}).get('ConstructorStandings') if c_lists else []
         if d_list and not live_drivers:
             live_drivers = normalize_driver_standings([
-                {'pos': int(d.get('position') or i + 1), 'pts': int(float(d.get('points') or 0)), 'name': f"{((d.get('Driver') or {}).get('givenName') or '').strip()} {((d.get('Driver') or {}).get('familyName') or '').strip()}".strip(), 'team': ((d.get('Constructors') or [{}])[0].get('name') or '')}
+                {'pos': int(d.get('position') or i + 1), 'pts': int(float(d.get('points') or 0)), 'name': normalize_driver_name(f"{((d.get('Driver') or {}).get('givenName') or '').strip()} {((d.get('Driver') or {}).get('familyName') or '').strip()}".strip()), 'team': ((d.get('Constructors') or [{}])[0].get('name') or '')}
                 for i, d in enumerate(d_list)
             ], TEAM_ORDER_DEFAULT)
             got_any = True

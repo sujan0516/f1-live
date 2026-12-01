@@ -59,7 +59,8 @@ def fold(s: Any) -> str:
 
 
 def driver_full_name(d: dict[str, Any]) -> str:
-    return f"{d.get('givenName', '')} {d.get('familyName', '')}".strip()
+    from .utils import display_driver_name
+    return display_driver_name(f"{d.get('givenName', '')} {d.get('familyName', '')}".strip())
 
 
 def short_name(d: dict[str, Any]) -> str:
@@ -121,6 +122,12 @@ def track_code_for_race(race: dict[str, Any], circuit_id_map: dict[str, str] | N
         return "MAL"
     if circuit_id_map and cid in circuit_id_map:
         return circuit_id_map[cid]
+    # The city is more specific than the race name: "Spanish Grand Prix" in
+    # Madrid must not match Barcelona's "spain" alias.
+    by_city = normalize_track_code(fold(loc.get("locality") or ""))
+    from .track_codes import TRACK_ALIASES
+    if by_city in TRACK_ALIASES:
+        return by_city
     return normalize_track_code(text)
 
 
@@ -460,6 +467,42 @@ def _record_team_history(d: dict[str, Any], season_teams: list[str], year: int) 
     teams.append(f"{current} ({year}–present)")
 
 
+def _season_note(s: dict[str, Any], champion: bool = False) -> str:
+    parts = []
+    if champion:
+        parts.append("🏆 Champion (title clinched)")
+    if s.get("pos"):
+        parts.append(f"{_ordinal(s['pos'])} in the standings")
+    for n, one, many in ((s.get("wins"), "win", "wins"), (s.get("pod"), "podium", "podiums"),
+                         (s.get("poles"), "pole", "poles"), (s.get("sprintWins"), "sprint win", "sprint wins")):
+        if n:
+            parts.append(f"{n} {one if n == 1 else many}")
+    if s.get("dnf"):
+        parts.append(f"{s['dnf']} DNF{'s' if s['dnf'] > 1 else ''}")
+    return " · ".join(parts) or f"{s.get('starts', 0)} starts"
+
+
+def _clinched_leader(dstats: dict[str, dict[str, Any]], cal: list[dict[str, Any]]) -> str | None:
+    """Driver id of a leader who can no longer be caught, else None."""
+    ranked = sorted((s for s in dstats.values() if s.get("pos")), key=lambda s: s["pos"])
+    if len(ranked) < 2:
+        return None
+    remaining = sum(25 + (8 if r.get("sprint") else 0) for r in cal if not r.get("done") and not r.get("canc"))
+    if not cal:
+        return None
+    return ranked[0]["driverId"] if ranked[0]["pts"] > ranked[1]["pts"] + remaining else None
+
+
+def _clinched_team(tstats: dict[str, dict[str, Any]], cal: list[dict[str, Any]]) -> str | None:
+    """Canonical name of a constructors' leader who can no longer be caught."""
+    ranked = sorted((s for s in tstats.values() if s.get("pos")), key=lambda s: s["pos"])
+    if len(ranked) < 2 or not cal:
+        return None
+    # Two cars per team: 25+18 per race, 8+7 per sprint.
+    remaining = sum(43 + (15 if r.get("sprint") else 0) for r in cal if not r.get("done") and not r.get("canc"))
+    return canonical_team(ranked[0]["name"]) if ranked[0]["pts"] > ranked[1]["pts"] + remaining else None
+
+
 def _ordinal(n: int | None) -> str:
     if not n:
         return "—"
@@ -500,6 +543,14 @@ def _live_team_colours() -> dict[str, str]:
         return {}
 
 
+def _apply_penalties(boot: dict[str, Any]) -> None:
+    try:
+        from .penalties import apply_to_drivers
+        apply_to_drivers(boot.get("DRIVER_DB") or {})
+    except Exception:
+        logger.warning("Penalty points could not be updated", exc_info=True)
+
+
 def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
     """Return a copy of the bootstrap with the live season merged in.
 
@@ -511,6 +562,8 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
     boot = copy.deepcopy(boot)
     season = load_season()
     if not season.get("schedule") and not season.get("results"):
+        _apply_penalties(boot)
+        boot["SEASON_YEAR"] = CURRENT_F1_YEAR
         boot["SEASON_SOURCE"] = "static"
         return boot
     year = int(season.get("year") or CURRENT_F1_YEAR)
@@ -597,7 +650,33 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
     if colours:
         boot["TEAM_COLORS_LIVE"] = colours
 
+    # Official career totals (background job, career_stats.py) replace the
+    # hand-entered ones; the live season row note is generated from results.
+    try:
+        from .career_stats import apply_to_driver, load_cache
+        careers = (load_cache(year).get("drivers") or {})
+    except Exception:
+        careers = {}
+    clinched_by = _clinched_leader(dstats, live_cal)
+    for key, d in db.items():
+        did = d.get("driverId")
+        s = dstats.get(did) if did else None
+        if not s:
+            continue
+        if did in careers:
+            apply_to_driver(d, careers[did], year, season_now=s)
+        row = _season_row(d.setdefault("seasons", []), year)
+        row["note"] = _season_note(s, champion=(did == clinched_by))
+        row["live"] = True
+        # A title counts as soon as it can no longer be lost, not only after the
+        # final race. Career sources only count finished seasons, so add it once.
+        if did == clinched_by and d.get("_titleCountedFor") != year:
+            d["championships"] = int(d.get("championships") or 0) + 1
+            d["_titleCountedFor"] = year
+            d["championYears"] = sorted(set((d.get("championYears") or []) + [year]))
+
     # Teams
+    team_champion = _clinched_team(tstats, live_cal)
     tdb = boot.setdefault("TEAM_DB", {})
     for s in tstats.values():
         key = canonical_team(s["name"])
@@ -630,6 +709,10 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
         })
         if s["drivers"]:
             t["drivers2026"] = s["drivers"]
+        if key == team_champion and t.get("_titleCountedFor") != year:
+            t["championships"] = int(t.get("championships") or 0) + 1
+            t["_titleCountedFor"] = year
+            r["note"] = "🏆 Constructors' champion (title clinched)"
 
     # Tracks
     tracks = boot.setdefault("TRACK_DB", {})
@@ -661,6 +744,8 @@ def enrich_bootstrap(boot: dict[str, Any]) -> dict[str, Any]:
         if (not lr.get("time") or lr.get("time") == "—") and w.get("fastestLap"):
             t["lapRecord"] = {**w["fastestLap"], "note": "fastest lap of the race (not the official lap record)"}
 
+    _apply_penalties(boot)
+    boot["SEASON_YEAR"] = year
     boot["SEASON_SIGNATURE"] = season_signature(season)
     boot["SEASON_SOURCE"] = season.get("source")
     boot["SEASON_FETCHED_AT"] = season.get("fetchedAt")

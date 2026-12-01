@@ -20,7 +20,7 @@
         href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;600&family=Barlow+Condensed:wght@300;400;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js" integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=3">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=5">
     <script>
         window.onerror = function (msg, src, line, col, err) {
             const ls = document.getElementById('loading-screen');
@@ -141,12 +141,20 @@
 
         <!-- CENTRE: Status signals -->
         <div class="header-centre">
-            <div class="api-status">
-                <div class="api-dot loading" id="status-livef1">LiveF1</div>
-                <div class="api-dot loading" id="status-openf1_public">OpenF1</div>
-                <div class="api-dot loading" id="status-openf1_local">Local</div>
-                <div class="api-dot loading" id="status-jolpica">Jolpica</div>
-                <div class="api-dot loading" id="status-weather">Weather</div>
+            <div class="status-menu-wrap">
+                <button class="status-summary" id="status-summary" onclick="toggleStatusMenu(event)"
+                    aria-haspopup="true" aria-expanded="false" title="Data sources">
+                    <span class="status-summary-dot loading" id="status-summary-dot"></span>
+                    <span id="status-summary-text">Checking data…</span>
+                </button>
+                <div class="status-menu" id="status-menu" hidden>
+                    <div class="status-menu-title">DATA SOURCES</div>
+                    <div class="api-dot loading" id="status-livef1" title="Live timing during sessions">LiveF1 (live timing)</div>
+                    <div class="api-dot loading" id="status-openf1_public" title="Session data, laps, team radio">OpenF1</div>
+                    <div class="api-dot loading" id="status-jolpica" title="Results, standings, calendar">Jolpica (results)</div>
+                    <div class="api-dot loading" id="status-weather" title="Track weather">Open-Meteo (weather)</div>
+                    <div class="api-dot loading" id="status-openf1_local" title="Only if you run your own OpenF1 proxy" data-optional="1">Local proxy (optional)</div>
+                </div>
             </div>
             <div class="hdr-divider"></div>
             <div class="freshness-bar" id="freshness-bar" title="Dynamic priors last refreshed">
@@ -217,22 +225,28 @@
     </div>
 
     <!-- TABS -->
+    <div class="tab-groups" role="tablist" aria-label="Sections">
+        <button class="tab-group active" data-group="predictions" onclick="showTabGroup('predictions')">🏆 Predictions</button>
+        <button class="tab-group" data-group="weekend" onclick="showTabGroup('weekend')">📡 Race Weekend</button>
+        <button class="tab-group" data-group="performance" onclick="showTabGroup('performance')">📈 Performance</button>
+        <button class="tab-group" data-group="season" onclick="showTabGroup('season')">🗓 Season</button>
+    </div>
     <div class="tabs">
-        <div class="tab active" onclick="switchTab('predict')">🏆 Predictions</div>
-        <div class="tab" onclick="switchTab('live')">📡 Live Timing</div>
-        <div class="tab" onclick="switchTab('practice')">⏱ Free Practice</div>
-        <div class="tab" onclick="switchTab('quali')">⚡ Qualifying</div>
-        <div class="tab" onclick="switchTab('teams')">🔧 Team Analysis</div>
-        <div class="tab" onclick="switchTab('tyres')">🔴 Tyres</div>
-        <div class="tab" onclick="switchTab('strategy')">🧠 Strategy</div>
-        <div class="tab" onclick="switchTab('h2h')">⚔️ H2H</div>
-        <div class="tab" onclick="switchTab('constructors')">🏗️ Constructors</div>
-        <div class="tab" onclick="switchTab('rookies')">🌟 Rookies</div>
-        <div class="tab" onclick="switchTab('quali-pace')">📐 Quali Pace</div>
-        <div class="tab" onclick="switchTab('pace')">📈 Pace</div>
-        <div class="tab" onclick="switchTab('weather')">🌦 Weather</div>
-        <div class="tab" onclick="switchTab('data')">📊 Dataset</div>
-        <div class="tab" onclick="switchTab('last-ended')">🏁 Last Ended</div>
+        <div class="tab active" data-group="predictions" onclick="switchTab('predict')">🏆 Predictions</div>
+        <div class="tab" data-group="weekend" onclick="switchTab('live')">📡 Live Timing</div>
+        <div class="tab" data-group="weekend" onclick="switchTab('practice')">⏱ Free Practice</div>
+        <div class="tab" data-group="weekend" onclick="switchTab('quali')">⚡ Qualifying</div>
+        <div class="tab" data-group="performance" onclick="switchTab('teams')">🔧 Team Analysis</div>
+        <div class="tab" data-group="predictions" onclick="switchTab('tyres')">🔴 Tyres</div>
+        <div class="tab" data-group="predictions" onclick="switchTab('strategy')">🧠 Strategy</div>
+        <div class="tab" data-group="performance" onclick="switchTab('h2h')">⚔️ H2H</div>
+        <div class="tab" data-group="season" onclick="switchTab('constructors')">🏗️ Constructors</div>
+        <div class="tab" data-group="season" onclick="switchTab('rookies')">🌟 Rookies</div>
+        <div class="tab" data-group="performance" onclick="switchTab('quali-pace')">📐 Quali Pace</div>
+        <div class="tab" data-group="performance" onclick="switchTab('pace')">📈 Pace</div>
+        <div class="tab" data-group="weekend" onclick="switchTab('weather')">🌦 Weather</div>
+        <div class="tab" data-group="season" onclick="switchTab('data')">📊 Dataset</div>
+        <div class="tab" data-group="weekend" onclick="switchTab('last-ended')">🏁 Last Ended</div>
     </div>
 
     <div class="main">
@@ -396,6 +410,19 @@
 
             <!-- LIVE TIMING -->
             <div id="panel-live" class="panel">
+                <div class="offsession-card" id="offsession-card" hidden>
+                    <div class="offsession-main">
+                        <div class="offsession-label">NO SESSION RUNNING</div>
+                        <div class="offsession-next" id="offsession-next">Next session —</div>
+                        <div class="offsession-countdown" id="offsession-countdown">—</div>
+                        <div class="offsession-timetable" id="offsession-timetable"></div>
+                    </div>
+                    <div class="offsession-side">
+                        <div class="offsession-label" id="offsession-last-title">LAST SESSION</div>
+                        <div id="offsession-last"></div>
+                        <div class="offsession-title-status" id="offsession-title-status"></div>
+                    </div>
+                </div>
                 <div class="live-map-card" id="live-map-card">
                     <div class="live-map-header">
                         <div>
@@ -1053,13 +1080,13 @@
         </div>
     </div>
 
-    <script src="/static/js/app/core.js?v=5"></script>
-    <script src="/static/js/app/data.js?v=5"></script>
-    <script src="/static/js/app/standings.js?v=5"></script>
-    <script src="/static/js/app/live-timing.js?v=5"></script>
-    <script src="/static/js/app/predictions.js?v=5"></script>
-    <script src="/static/js/app/sessions.js?v=5"></script>
-    <script src="/static/js/app/insights.js?v=5"></script>
+    <script src="/static/js/app/core.js?v=7"></script>
+    <script src="/static/js/app/data.js?v=7"></script>
+    <script src="/static/js/app/standings.js?v=7"></script>
+    <script src="/static/js/app/live-timing.js?v=7"></script>
+    <script src="/static/js/app/predictions.js?v=7"></script>
+    <script src="/static/js/app/sessions.js?v=7"></script>
+    <script src="/static/js/app/insights.js?v=7"></script>
 
 
     <script src="/static/js/monte-carlo.js?v=3"></script>

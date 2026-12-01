@@ -533,3 +533,6 @@ setInterval(() => {
     });
     setInterval(check, 10 * 60 * 1000);
 })();
+
+// Show only the first section's tabs on load.
+try { syncTabGroup(tabGroupOf(activeTab) || 'predictions'); } catch (e) { /* tabs missing */ }

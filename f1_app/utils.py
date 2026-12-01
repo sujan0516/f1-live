@@ -14,17 +14,66 @@ _DRIVER_NAME_OVERRIDES: dict[str, str] = {
 
 def canonical_driver_name(name: str) -> str:
     """Map API/legal driver names to the canonical display name used in the app."""
-    return _DRIVER_NAME_OVERRIDES.get(name, name)
-def normalize_driver_name(name: Any) -> str:
-    if not name: return 'Unknown'
-    s = str(name).strip()
-    s = re.sub(r'\s+', ' ', s)
-    # Handle "Verstappen, Max" -> "Max Verstappen"
-    if ',' in s:
-        parts = [p.strip() for p in s.split(',')]
+    return display_driver_name(name)
+
+
+_DISPLAY_NAMES: dict[str, str] | None = None
+
+
+def _fold(s: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFKD", s)
+    return "".join(ch for ch in s if not unicodedata.combining(ch)).lower().strip()
+
+
+def _known_display_names() -> dict[str, str]:
+    """Accent/case-folded name → the app's display name (DRIVER_DB keys)."""
+    global _DISPLAY_NAMES
+    if _DISPLAY_NAMES is None:
+        names: dict[str, str] = {}
+        try:
+            import json
+            from .config import DATA_DIR
+            boot = json.loads((DATA_DIR / "bootstrap_data.json").read_text())
+            for key in (boot.get("DRIVER_DB") or {}):
+                names[_fold(key)] = key
+        except Exception:
+            logger.debug("Could not load display names", exc_info=True)
+        for legal, display in _DRIVER_NAME_OVERRIDES.items():
+            names[_fold(legal)] = display
+        _DISPLAY_NAMES = names
+    return _DISPLAY_NAMES
+
+
+def _smart_title(word: str) -> str:
+    # "ANTONELLI" → "Antonelli", "HÜLKENBERG" → "Hülkenberg"; leave mixed case alone.
+    if len(word) > 1 and word.isupper():
+        return "-".join(part.capitalize() for part in word.split("-"))
+    return word
+
+
+def display_driver_name(name: Any) -> str:
+    """One display name per driver, whatever the source's format.
+
+    "Andrea Kimi Antonelli" (Jolpica), "Kimi ANTONELLI" (OpenF1) and
+    "Kimi Antonelli" all become "Kimi Antonelli"; "Nico HULKENBERG" becomes
+    "Nico Hülkenberg". Unknown drivers are just tidied ("Ryo HIRAKAWA" →
+    "Ryo Hirakawa").
+    """
+    if not name:
+        return "Unknown"
+    s = re.sub(r"\s+", " ", str(name).strip())
+    if "," in s:  # "Verstappen, Max" → "Max Verstappen"
+        parts = [x.strip() for x in s.split(",")]
         if len(parts) == 2:
             s = f"{parts[1]} {parts[0]}"
-    return s
+    s = " ".join(_smart_title(w) for w in s.split(" "))
+    known = _known_display_names()
+    return known.get(_fold(s), _DRIVER_NAME_OVERRIDES.get(s, s))
+
+
+def normalize_driver_name(name: Any) -> str:
+    return display_driver_name(name)
 
 def team_key(name: str = '') -> str:
     s = str(name or '').lower()

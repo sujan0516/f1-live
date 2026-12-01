@@ -9,7 +9,7 @@ from .config import OPENF1, JOLPICA, CURRENT_F1_YEAR, TEAM_ORDER_DEFAULT, TEAM_C
 from .http_client import safe_http_json
 from .race_context import get_race_context, EVENT_DATES_2026
 from .track_codes import normalize_track_code
-from .utils import canonical_team_name, parse_iso_datetime
+from .utils import normalize_driver_name, canonical_team_name, parse_iso_datetime
 from .constants import CIRCUIT_ID_MAP, DRIVER_TEAM_MAP
 
 logger = logging.getLogger("f1_app")
@@ -238,7 +238,7 @@ def _build_jolpica_race_rows(track_code: str, round_num: int) -> list[dict[str, 
             pos = 999
         given = (driver.get("givenName") or "").strip()
         family = (driver.get("familyName") or "").strip()
-        name = f"{given} {family}".strip() or f"Driver {r.get('number', '?')}"
+        name = normalize_driver_name(f"{given} {family}".strip()) if (given or family) else f"Driver {r.get('number', '?')}"
         abbr = (driver.get("code") or family[:3] or "???").upper()
         status = r.get("status") or "—"
         laps = r.get("laps") or "—"
@@ -285,7 +285,7 @@ def _build_jolpica_sprint_rows(track_code: str, round_num: int) -> list[dict[str
             pos = 999
         given = (driver.get("givenName") or "").strip()
         family = (driver.get("familyName") or "").strip()
-        name = f"{given} {family}".strip() or f"Driver {r.get('number', '?')}"
+        name = normalize_driver_name(f"{given} {family}".strip()) if (given or family) else f"Driver {r.get('number', '?')}"
         abbr = (driver.get("code") or family[:3] or "???").upper()
         status = r.get("status") or "—"
         laps = r.get("laps") or "—"
@@ -417,8 +417,8 @@ def _status(row: dict[str, Any]) -> str:
 
 
 def _title_name(name: str) -> str:
-    # OpenF1 writes "Lando NORRIS"; show "Lando Norris".
-    return " ".join(w.capitalize() if w.isupper() and len(w) > 1 else w for w in str(name or "").split())
+    # OpenF1 writes "Lando NORRIS"; show the app's display name.
+    return normalize_driver_name(name)
 
 
 def _position_value(row: dict[str, Any]) -> int:

@@ -134,6 +134,14 @@ class TestSeasonData(unittest.TestCase):
         self.assertEqual(season_data.round_for_code("QAT"), 22)
         self.assertEqual(season_data.round_for_code("MAL"), 16)
 
+    def test_city_beats_country_alias(self):
+        madrid = _race(14, "Spanish Grand Prix", "madring", "Madrid", "Spain", False)
+        barcelona = _race(7, "Barcelona Grand Prix", "catalunya_x", "Montmeló", "Spain", False)
+        self.assertEqual(season_data.track_code_for_race(madrid), "MAD")
+        self.assertEqual(season_data.track_code_for_race(barcelona), "BCN")
+        sao = _race(20, "Brazilian Grand Prix", "interlagos_x", "São Paulo", "Brazil", False)
+        self.assertEqual(season_data.track_code_for_race(sao), "BRA")
+
     def test_done_flags_from_results(self):
         cal = {r["n"]: r for r in season_data.calendar(season_data.load_season())}
         self.assertTrue(cal["QAT"].get("done"))
@@ -169,7 +177,7 @@ class TestSeasonData(unittest.TestCase):
         # Cancelled races from the static file stay visible.
         self.assertTrue(any(r.get("canc") for r in boot["RACE_SCHEDULE"]))
         # Initial standings come from live data.
-        self.assertEqual(boot["FB_DRIVERS"][0]["name"], "Andrea Kimi Antonelli")
+        self.assertEqual(boot["FB_DRIVERS"][0]["name"], "Kimi Antonelli")  # one display name everywhere
         self.assertEqual(boot["TEAM_DB"]["Mercedes"]["season2026"]["pts"], 200)
 
     def test_automatic_changes(self):
@@ -205,6 +213,41 @@ class TestSeasonData(unittest.TestCase):
         with mock.patch.object(season_data, "safe_http_json", FakeJolpica(done_rounds={1, 15, 16, 17, 22, 23})):
             after = season_data.season_signature()
         self.assertNotEqual(before, after)
+
+    def test_official_career_and_generated_note(self):
+        from f1_app import career_stats
+        static = json.loads((PROJECT_ROOT / "data" / "bootstrap_data.json").read_text())
+        career = {"drivers": {"antonelli": {"starts": 46, "wins": 5, "podiums": 9, "poles": 2, "fastestLaps": 1,
+                                            "points": 275, "dnfs": 4, "championships": 0,
+                                            "dnfBreakdown": {"Collision": 2, "Mechanical": 2}, "seasons": [],
+                                            "seasonAtBuild": {"wins": 5, "pts": 125, "pod": 5, "poles": 0,
+                                                              "starts": 5, "dnf": 0, "fastestLaps": 0}}}}
+        with mock.patch.object(career_stats, "load_cache", lambda year=None: career):
+            boot = season_data.enrich_bootstrap(static)
+        ant = boot["DRIVER_DB"]["Kimi Antonelli"]
+        self.assertEqual(ant["wins"], 5)
+        self.assertEqual(ant["dnfs"], 4)
+        self.assertEqual(ant["dnfBreakdown"], {"Collision": 2, "Mechanical": 2})
+        row = [r for r in ant["seasons"] if r["year"] == 2026][0]
+        self.assertIn("5 wins", row["note"])
+        self.assertIn("1st in the standings", row["note"])
+
+    def test_title_counts_once_clinched(self):
+        # Fixture: Antonelli 125 pts vs Verstappen 90 with one race (25 pts) left → clinched.
+        static = json.loads((PROJECT_ROOT / "data" / "bootstrap_data.json").read_text())
+        before = static["DRIVER_DB"]["Kimi Antonelli"].get("championships") or 0
+        team_before = static["TEAM_DB"]["Mercedes"].get("championships") or 0
+        boot = season_data.enrich_bootstrap(static)
+        self.assertEqual(boot["DRIVER_DB"]["Kimi Antonelli"]["championships"], before + 1)
+        self.assertEqual(boot["DRIVER_DB"]["Kimi Antonelli"]["championYears"], [2026])
+        self.assertEqual(boot["TEAM_DB"]["Mercedes"]["championships"], team_before + 1)
+        # Re-running (every page load) must not add it again.
+        again = season_data.enrich_bootstrap(boot)
+        self.assertEqual(again["DRIVER_DB"]["Kimi Antonelli"]["championships"], before + 1)
+        self.assertEqual(again["TEAM_DB"]["Mercedes"]["championships"], team_before + 1)
+        # Not clinched → no title.
+        self.assertEqual(boot["DRIVER_DB"]["Max Verstappen"]["championships"],
+                         static["DRIVER_DB"]["Max Verstappen"]["championships"])
 
     def test_offline_returns_static(self):
         with mock.patch.object(season_data, "safe_http_json", lambda *a, **k: None):

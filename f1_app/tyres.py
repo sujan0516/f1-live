@@ -5,6 +5,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Optional, Dict, List
 from .config import (
+    CURRENT_F1_YEAR,
     OPENF1,
     OPENF1_HEAVY_FETCH_TTL,
     DATA_DIR,
@@ -203,7 +204,7 @@ def current_driver_team(stats: dict[str, Any]) -> str:
     seasons = stats.get("seasons") or []
     for season in seasons:
         try:
-            if int(season.get("year") or 0) == 2026 and season.get("team"):
+            if int(season.get("year") or 0) == CURRENT_F1_YEAR and season.get("team"):
                 return str(season.get("team"))
         except Exception:
             logger.debug("Suppressed error in %s", __name__, exc_info=True)

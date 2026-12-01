@@ -60,6 +60,15 @@ function wireLiveTimingTranscriptButtons(root) {
 }
 
 let liveTimingEventSource = null;
+
+// Called by switchTab() when leaving the Live tab, so the server stream is
+// not left running in the background.
+function stopLiveTimingStreams() {
+    if (liveTimingEventSource) {
+        try { liveTimingEventSource.close(); } catch (e) { /* already closed */ }
+        liveTimingEventSource = null;
+    }
+}
 async function loadLiveTiming(manual) {
     const cd = document.getElementById('live-content');
     if (manual) cd.innerHTML = '<div class="loading-wrap"><div class="loader"></div><div class="loading-txt">CONNECTING TO PYTHON LIVE API…</div></div>';
@@ -474,3 +483,74 @@ async function loadSourceHealth() {
 setInterval(loadSourceHealth, 30000);
 setTimeout(loadSourceHealth, 2000);
 
+
+
+// ── Between sessions: show what's next instead of an empty map ───────────
+let _offSessionTimer = null;
+let _offSessionTarget = null;
+
+function _fmtCountdown(ms) {
+    if (ms <= 0) return 'Starting now';
+    const d = Math.floor(ms / 86400000), h = Math.floor(ms % 86400000 / 3600000),
+        m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000);
+    return d ? `${d}d ${h}h ${String(m).padStart(2, '0')}m` : `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+}
+
+function _localTime(iso) {
+    try {
+        return new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return iso; }
+}
+
+async function renderOffSession() {
+    const card = document.getElementById('offsession-card');
+    const map = document.getElementById('live-map-card');
+    const drama = document.getElementById('drama-index-card');
+    if (!card) return;
+    let ctx;
+    try { ctx = await apiGet('/api/race-context'); } catch (e) { return; }
+    const live = !!(ctx && ctx.isLive);
+    card.hidden = live;
+    if (map) map.style.display = live ? '' : 'none';
+    if (drama) drama.style.display = live ? '' : 'none';
+    if (live) { clearInterval(_offSessionTimer); return; }
+
+    const next = ctx.nextSession;
+    const nextRace = (ctx.schedule || []).find(r => r.next) || {};
+    document.getElementById('offsession-next').textContent = next
+        ? `${next.meetingName || nextRace.f || ''} · ${next.sessionName}`
+        : (ctx.nextRace ? ctx.nextRace.name : 'Season complete');
+    _offSessionTarget = next && next.dateStart ? new Date(next.dateStart).getTime() : null;
+
+    const tt = document.getElementById('offsession-timetable');
+    const sessions = (nextRace.sessions || []).filter(s => s.dateStart);
+    tt.innerHTML = sessions.length ? sessions.map(s => {
+        const done = new Date(s.dateEnd || s.dateStart).getTime() < Date.now();
+        return `<div class="offsession-row${done ? ' done' : ''}"><span>${escHtml(s.name)}</span><span>${escHtml(_localTime(s.dateStart))}</span></div>`;
+    }).join('') : '';
+
+    clearInterval(_offSessionTimer);
+    const tick = () => {
+        const el = document.getElementById('offsession-countdown');
+        if (el) el.textContent = _offSessionTarget ? _fmtCountdown(_offSessionTarget - Date.now()) : '—';
+        if (_offSessionTarget && _offSessionTarget - Date.now() < -60000) renderOffSession();  // session started
+    };
+    tick();
+    _offSessionTimer = setInterval(tick, 1000);
+
+    try {
+        const last = await apiGet('/api/last-ended-session');
+        const rows = (last && last.rows || []).slice(0, 3);
+        document.getElementById('offsession-last-title').textContent =
+            `LAST SESSION · ${(last.meetingName || '').toUpperCase()} ${(last.sessionName || '').toUpperCase()}`.trim();
+        document.getElementById('offsession-last').innerHTML = rows.length ? rows.map(r =>
+            `<div class="offsession-podium"><span class="offsession-pos">P${escHtml(r.position)}</span>
+             <span class="offsession-name" style="border-left:3px solid ${getTC(r.team)};">${escHtml(r.name)}</span>
+             <span class="offsession-time">${escHtml(r.time || '')}</span></div>`).join('')
+            : `<div class="offsession-muted">${escHtml(last && last.message || 'Results not available yet.')}</div>`;
+    } catch (e) { /* keep previous */ }
+    try {
+        const cl = await apiGet('/api/clinch-scenarios');
+        document.getElementById('offsession-title-status').textContent = cl && cl.headline ? cl.headline : '';
+    } catch (e) { /* optional */ }
+}

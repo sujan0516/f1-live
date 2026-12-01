@@ -128,7 +128,7 @@ function renderSidebar() {
         const avatarHtml = photo
             ? `<div class="sb-avatar" style="border-color:${c}">
    <img src="${photo}" alt="${escapeHtml(d.name)}" loading="lazy" referrerpolicy="no-referrer"
-        onerror="this.remove();this.parentNode.querySelector('.sb-initials').style.display='flex'">
+        onerror="const p=this.parentNode;this.remove();const i=p&&p.querySelector('.sb-initials');if(i)i.style.display='flex'">
    <div class="sb-initials" style="display:none;background:${c}">${initials(d.name)}</div>
        </div>`
             : `<div class="sb-avatar" style="border-color:${c}">
@@ -394,6 +394,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Escape key handled at bottom of file
 
+// Superlicence points: rolling 12 months (they don't reset between seasons).
+// The server hides entries older than 12 months and recalculates the total.
+function renderPenaltyCard(d, penKeys) {
+    const fmt = (iso) => { try { return new Date(iso + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return iso; } };
+    if (!Array.isArray(d.penaltyActive)) {
+        // Older server: show the hand-entered list as it is.
+        if (!penKeys.length) return '';
+        return `<div class="detail-card"><div class="detail-title">SUPERLICENCE POINTS</div>
+${penKeys.map(k => `<div class="detail-item"><span class="detail-key" style="font-size:10px;">${escHtml(k)}</span><span class="detail-val" style="color:#c084fc">${escHtml(d.penaltyDetail[k])}</span></div>`).join('')}</div>`;
+    }
+    const active = d.penaltyActive;
+    const total = d.penaltyPts || 0;
+    const rows = active.length ? active.map(e => `<div class="detail-item">
+<span class="detail-key" style="font-size:10px;">${escHtml(e.event)}${e.reason ? ' — ' + escHtml(e.reason) : ''}
+<span style="display:block;color:var(--muted);font-size:9px;margin-top:2px;">${e.expires ? 'expires ' + escHtml(fmt(e.expires)) : 'date not confirmed'}</span></span>
+<span class="detail-val" style="color:#c084fc">${escHtml(e.points)}</span></div>`).join('')
+        : `<div style="font-size:11px;color:var(--text);padding:6px 0;">No active penalty points ✓</div>`;
+    const expired = d.penaltyExpired ? `<div style="font-size:9px;color:var(--muted);margin-top:8px;">${d.penaltyExpired} older entr${d.penaltyExpired === 1 ? 'y has' : 'ies have'} expired.</div>` : '';
+    const ban = total >= 12 ? '<span style="color:var(--red);">race ban threshold reached</span>' : `${12 - total} pts from a race ban`;
+    return `<div class="detail-card">
+<div class="detail-title">SUPERLICENCE POINTS · ${total} ACTIVE</div>
+<div style="font-size:9px;color:var(--muted);margin-bottom:8px;line-height:1.5;">Rolling 12 months — each point drops off a year after it was given, across seasons. ${ban}. Entered by hand; checked ${escHtml(fmt(d.penaltyAsOf))}.</div>
+${rows}${expired}
+      </div>`;
+}
+
 function renderDriverProfile(name) {
     const found = lookupDriverDB(name);
     const d = found ? found.data : null;
@@ -441,7 +467,7 @@ function renderDriverProfile(name) {
     const racesCompleted2026 = RACE_SCHEDULE.filter(r => r.done).length;
     const seasonsHtml = d.seasons.map(s => `
     <tr>
-      <td style="font-family:'Orbitron',sans-serif;font-size:10px;">${s.year}${s.year === 2026 ? ` <span style="background:var(--red);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:2px;letter-spacing:1px;vertical-align:middle;">LIVE</span>` : ''}${s.year === 2026 ? `<div style="font-size:9px;color:var(--muted);margin-top:2px;">${racesCompleted2026} races</div>` : ''}</td>
+      <td style="font-family:'Orbitron',sans-serif;font-size:10px;">${s.year}${s.year === CURRENT_SEASON ? ` <span style="background:var(--red);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:2px;letter-spacing:1px;vertical-align:middle;">LIVE</span>` : ''}${s.year === CURRENT_SEASON ? `<div style="font-size:9px;color:var(--muted);margin-top:2px;">${racesCompleted2026} races</div>` : ''}</td>
       <td>${escHtml(s.team)}</td>
       <td style="font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;color:${s.pos === '1st' ? 'var(--gold)' : s.pos === '2nd' ? 'var(--silver)' : s.pos === '3rd' ? '#cd7f32' : 'var(--text)'};">${s.pos}</td>
       <td style="font-family:'Orbitron',sans-serif;font-size:11px;color:var(--gold);">${s.pts}</td>
@@ -532,11 +558,7 @@ function renderDriverProfile(name) {
 <div class="detail-title">DNF BREAKDOWN</div>
 ${dnfKeys.map(k => `<div class="detail-item"><span class="detail-key">${k}</span><span class="detail-val" style="color:var(--red)">${d.dnfBreakdown[k]}</span></div>`).join('')}
       </div>`: ''}
-      ${penKeys.length ? `<div class="detail-card">
-<div class="detail-title">ACTIVE SUPERLICENSE POINTS (entering 2026)</div>
-<div style="font-size:9px;color:var(--muted);margin-bottom:8px;line-height:1.5;">Rolling 12-month window. 12 pts = race ban. Points expire after 12 months.</div>
-${penKeys.map(k => `<div class="detail-item"><span class="detail-key" style="font-size:10px;">${k}</span><span class="detail-val" style="color:#c084fc">${d.penaltyDetail[k]}</span></div>`).join('')}
-      </div>`: ''}
+      ${renderPenaltyCard(d, penKeys)}
     </div>`: ''}
 
     <!-- SEASON BY SEASON -->
@@ -544,7 +566,7 @@ ${penKeys.map(k => `<div class="detail-item"><span class="detail-key" style="fon
       <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;">
 SEASON-BY-SEASON RECORD
 <span style="font-size:9px;color:var(--green);letter-spacing:1px;font-family:'IBM Plex Mono',monospace;">
-  ● 2026 ROW — LIVE FROM ERGAST API
+  ● 2026 · UPDATED AFTER EVERY SESSION
 </span>
       </div>
       <div style="overflow-x:auto;">

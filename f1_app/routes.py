@@ -330,9 +330,8 @@ def api_points_progression() -> Any:
 @api.get("/api/qualifying-analysis")
 def api_qualifying_analysis() -> Any:
     """Qualifying lap-delta analysis for the current season from Jolpica."""
-    from .http_client import safe_http_json
-    round_n = request.args.get("round") or "last"
     from .season_data import as_payload
+    from .utils import display_driver_name
     raw = as_payload("qualifying")  # full season (Jolpica pages at 100 rows)
     races = (((raw or {}).get("MRData") or {}).get("RaceTable") or {}).get("Races") or []
     if not races:
@@ -369,7 +368,7 @@ def api_qualifying_analysis() -> Any:
             driver = r.get("Driver") or {}
             fn = (driver.get("givenName") or "").strip()
             ln = (driver.get("familyName") or "").strip()
-            full = f"{fn} {ln}".strip()
+            full = display_driver_name(f"{fn} {ln}".strip()) if (fn or ln) else ""
             if not full:
                 continue
             t = best_q(r)
@@ -476,7 +475,7 @@ def api_rookie_tracker() -> Any:
         name = d.get("name") or ""
         db_entry = driver_db.get(name) or {}
         season_2026 = next(
-            (s for s in (db_entry.get("seasons") or []) if s.get("year") == 2026), {}
+            (s for s in (db_entry.get("seasons") or []) if s.get("year") == CURRENT_F1_YEAR), {}
         )
         row = {
             "name": name,
@@ -761,3 +760,22 @@ def api_season_signature() -> Any:
     season = load_season()
     return jsonify({"ok": True, "signature": season_signature(season), "source": season.get("source"),
                     "fetchedAt": season.get("fetchedAt")})
+
+
+@api.get('/api/auto-refresh')
+def api_auto_refresh_status() -> Any:
+    """When career stats and session updates were last refreshed."""
+    from . import auto_refresh, career_stats
+    cache = career_stats.load_cache()
+    return jsonify({"ok": True, **auto_refresh.status(),
+                    "careerBuiltFor": cache.get("builtFor"), "careerUpdatedAt": cache.get("updatedAt"),
+                    "careerDrivers": len(cache.get("drivers") or {})})
+
+
+@api.post('/api/auto-refresh')
+@require_admin
+def api_auto_refresh_trigger() -> Any:
+    """Admin: run the background refresh now instead of waiting up to 10 minutes."""
+    from . import auto_refresh
+    auto_refresh.trigger()
+    return jsonify({"ok": True, "triggered": True})

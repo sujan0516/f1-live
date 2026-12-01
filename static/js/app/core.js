@@ -287,3 +287,53 @@ function hideLoadingScreen() {
 // Safety timeout
 setTimeout(() => { hideLoadingScreen(); }, 12000);
 
+
+
+// ── Data-source status: one summary pill, details in a menu ───────────────
+function toggleStatusMenu(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('status-menu');
+    const btn = document.getElementById('status-summary');
+    if (!menu) return;
+    // The header clips its children (overflow + backdrop-filter), so the menu
+    // lives on <body> and is positioned under the button.
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    if (menu.hidden && btn) {
+        const r = btn.getBoundingClientRect();
+        menu.style.top = `${r.bottom + 8}px`;
+        menu.style.left = `${r.left}px`;
+    }
+    menu.hidden = !menu.hidden;
+    if (btn) btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+}
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('status-menu');
+    if (menu && !menu.hidden && !e.target.closest('.status-menu-wrap') && !e.target.closest('#status-menu')) toggleStatusMenu();
+});
+
+function updateStatusSummary() {
+    const dots = [...document.querySelectorAll('#status-menu .api-dot')].filter(d => !d.dataset.optional);
+    const state = d => (d.classList.contains('ok') ? 'ok' : (d.classList.contains('err') || d.classList.contains('error')) ? 'err' : 'loading');
+    const states = dots.map(state);
+    const down = states.filter(s => s === 'err').length;
+    const loading = states.filter(s => s === 'loading').length;
+    const dot = document.getElementById('status-summary-dot');
+    const text = document.getElementById('status-summary-text');
+    if (!dot || !text) return;
+    if (down) {
+        dot.className = 'status-summary-dot err';
+        text.textContent = `${down} data source${down > 1 ? 's' : ''} down`;
+    } else if (loading === states.length) {
+        dot.className = 'status-summary-dot loading';
+        text.textContent = 'Checking data…';
+    } else {
+        dot.className = 'status-summary-dot ok';
+        text.textContent = 'Data OK';
+    }
+}
+(function watchStatusDots() {
+    const menu = document.getElementById('status-menu');
+    if (!menu || !window.MutationObserver) return;
+    new MutationObserver(updateStatusSummary).observe(menu, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    updateStatusSummary();
+})();

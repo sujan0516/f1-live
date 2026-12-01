@@ -13,10 +13,12 @@ A Flask dashboard for the 2026 Formula 1 season with:
 
 ## Quick start
 
+Needs **Python 3.10 or newer** (Render uses 3.11). On a Mac, `python3` may be an older 3.9 — check with `python3 --version` and use e.g. `python3.11` instead if so.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # on Python 3.13+: grep -vE "gevent|gunicorn" requirements.txt > /tmp/r.txt && pip install -r /tmp/r.txt
 python app.py              # http://127.0.0.1:8000
 F1_DEBUG=1 python app.py   # with auto-reload and debugger (local only)
 ```
@@ -43,6 +45,10 @@ Nothing season-specific needs editing by hand. Every page load (cached for 5 min
 | A driver changes team | Season row ("Racing Bulls / Red Bull"), career team list, team line-ups, driver→team map |
 | A new driver or team appears | Added to the profiles with live stats; team colours come from OpenF1 |
 | A new season starts | The season year follows the calendar (switches in March); pin it with `CURRENT_F1_YEAR` |
+
+Career statistics (starts, wins, podiums, poles, fastest laps, points, titles, DNFs with breakdown, every season's position) come from the official record via `f1_app/career_stats.py`. A background job (`f1_app/auto_refresh.py`, every 10 minutes) rebuilds them whenever new results are published and writes each driver's "latest session update" after every session. `GET /api/auto-refresh` shows when it last ran; admins can `POST` to run it immediately.
+
+Superlicence penalty points aren't published by any feed, so they're entered by hand: the original entries live in `data/bootstrap_data.json`, new ones go in `data/penalty_points.json` (`{"Driver Name": [{"event": "Qatar GP 2026", "points": 2, "reason": "…", "date": "2026-11-29"}]}`). Points count for 12 months from the day they were given (across seasons) and drop off automatically; the profile shows what's active, when each entry expires and how far the driver is from a ban.
 
 Open pages check `/api/season-signature` every 10 minutes and reload themselves (only while the tab is in the background) when the calendar, results or team line-ups change.
 

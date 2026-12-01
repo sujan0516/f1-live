@@ -36,3 +36,4 @@ data/schedule_cache.json
 data/*.tmp
 diagnose_output.json
 data/season_cache_*.json
+data/career_cache_*.json

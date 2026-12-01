@@ -33,6 +33,10 @@ standings_refresher.start(BOOTSTRAP_DATA)
 # Start background prediction cache daemon (runs after standings settle)
 prediction_refresher.start(BOOTSTRAP_DATA)
 
+# Keep career stats and per-driver session updates current after every session
+from f1_app import auto_refresh  # noqa: E402
+auto_refresh.start()
+
 from f1_app.standings import get_dynamic_bootstrap
 
 # ── Bootstrap cache ──────────────────────────────────────────────────────────

@@ -833,8 +833,8 @@
             }).join('');
 
             // 2026 season comparison
-            const s1 = (d1.seasons || []).find(s => s.year === 2026) || {};
-            const s2 = (d2.seasons || []).find(s => s.year === 2026) || {};
+            const s1 = (d1.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
+            const s2 = (d2.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
             const s26rows = [
                 { l: '2026 POINTS', v1: s1.pts || 0, v2: s2.pts || 0, higher: true },
                 { l: '2026 WINS', v1: s1.wins || 0, v2: s2.wins || 0, higher: true },
@@ -1011,8 +1011,8 @@
             const rows = pairs.map(([n1, n2]) => {
                 const d1 = db[n1]; const d2 = db[n2];
                 if (!d1 || !d2) return '';
-                const s1 = (d1.seasons || []).find(s => s.year === 2026) || {};
-                const s2 = (d2.seasons || []).find(s => s.year === 2026) || {};
+                const s1 = (d1.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
+                const s2 = (d2.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
                 const p1 = s1.pts || 0; const p2 = s2.pts || 0;
                 const total = Math.max(p1 + p2, 1);
                 const pct1 = Math.round((p1 / total) * 100);
@@ -1074,7 +1074,7 @@
 
             // Build cumulative points per round from seasons data
             const buildPoints = (driver) => {
-                const season = (driver.seasons || []).find(s => s.year === 2026) || {};
+                const season = (driver.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
                 // We only have total pts from DRIVER_DB; use FB_DRIVERS for per-round if available
                 // Build fake progression from FB_DRIVERS current pts over completed races
                 const driverFB = FB_DRIVERS.find(d => d.name === Object.keys(db).find(k => db[k] === driver));
@@ -1163,12 +1163,12 @@
 
             // Legend
             document.getElementById('pace-legend').innerHTML = `
-            <span style="display:flex;align-items:center;gap:5px;"><span style="width:16px;height:3px;background:${col1};border-radius:2px;display:inline-block;"></span>${n1} — ${(d1.seasons || []).find(s => s.year === 2026)?.pts || 0} pts</span>
-            ${d2 ? `<span style="display:flex;align-items:center;gap:5px;"><span style="width:16px;height:3px;background:${col2};border-radius:2px;display:inline-block;"></span>${n2} — ${(d2.seasons || []).find(s => s.year === 2026)?.pts || 0} pts</span>` : ''}`;
+            <span style="display:flex;align-items:center;gap:5px;"><span style="width:16px;height:3px;background:${col1};border-radius:2px;display:inline-block;"></span>${n1} — ${(d1.seasons || []).find(s => s.year === CURRENT_SEASON)?.pts || 0} pts</span>
+            ${d2 ? `<span style="display:flex;align-items:center;gap:5px;"><span style="width:16px;height:3px;background:${col2};border-radius:2px;display:inline-block;"></span>${n2} — ${(d2.seasons || []).find(s => s.year === CURRENT_SEASON)?.pts || 0} pts</span>` : ''}`;
 
             // Stats grid below chart
-            const s1 = (d1.seasons || []).find(s => s.year === 2026) || {};
-            const s2 = d2 ? ((d2.seasons || []).find(s => s.year === 2026) || {}) : null;
+            const s1 = (d1.seasons || []).find(s => s.year === CURRENT_SEASON) || {};
+            const s2 = d2 ? ((d2.seasons || []).find(s => s.year === CURRENT_SEASON) || {}) : null;
             const mkStat = (label, v1, v2, col1, col2) => `
             <div style="background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center;flex:1;min-width:80px;">
                 <div style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:6px;">${label}</div>
@@ -1382,8 +1382,8 @@
                 if (activeTab === 'live') loadLiveTiming(true);
                 else if (activeTab === 'practice') loadPracticeLiveTiming?.(true);
                 else if (activeTab === 'quali') loadLiveQualifying?.(true);
-                else if (activeTab === 'tyres') loadTyreStrategy?.(true);
-                else if (activeTab === 'strategy') loadStrategyTimeline?.(true);
+                else if (activeTab === 'tyres') loadTyres();
+                else if (activeTab === 'strategy') loadRaceStrategy(true);
                 else if (activeTab === 'constructors') loadConstructorBattle(true);
                 else if (activeTab === 'rookies') loadRookieTracker(true);
                 else if (activeTab === 'quali-pace') loadQualiPaceAnalysis(true);

@@ -5,6 +5,10 @@ from typing import Any
 from .bios import load_dynamic_bios, save_dynamic_bios, build_session_bio_updates, latest_completed_weekend_session
 
 
+# Bump when the summary wording/data changes; triggers one re-run for the latest session.
+BIO_FORMAT = 2
+
+
 def run_bio_update(force: bool = False) -> dict[str, Any]:
     session = latest_completed_weekend_session()
 
@@ -14,7 +18,8 @@ def run_bio_update(force: bool = False) -> dict[str, Any]:
     current = load_dynamic_bios()
     sk = session.get("session_key")
 
-    if not force and current.get("lastProcessedSessionKey") == sk:
+    # Re-process once when the summary format changes, so older wording is replaced.
+    if not force and current.get("lastProcessedSessionKey") == sk and current.get("format") == BIO_FORMAT:
         return {
             "ok": True,
             "skipped": True,
@@ -32,6 +37,7 @@ def run_bio_update(force: bool = False) -> dict[str, Any]:
     # so the next call can retry.
     if updated_drivers or updated_teams:
         current["lastProcessedSessionKey"] = sk
+        current["format"] = BIO_FORMAT
         current["lastUpdated"] = time.time()
         current["drivers"].update(updated_drivers)
         current["teams"].update(updated_teams)

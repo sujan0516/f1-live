@@ -3453,3 +3453,247 @@
             vertical-align: middle;
             margin-left: 4px;
         }
+
+/* ── SIDE PANELS (driver / team / track profiles) ────────────────────────────
+   --panel is 65% transparent for the glass cards on the main page. Panels that
+   slide over the page need a solid background, otherwise the page shows
+   through them, and the panel's own content shows through its sticky header
+   while scrolling. */
+:root {
+    --drawer-bg: #141416;
+}
+
+body.light-mode {
+    --drawer-bg: #ffffff;
+}
+
+.drawer {
+    background: var(--drawer-bg) !important;
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+}
+
+.drawer-hdr {
+    background: var(--drawer-bg) !important;
+    /* The 3D tilt effect must not let header content poke outside its box. */
+    overflow: hidden;
+}
+
+.drawer-overlay {
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+/* Long names stay on one line inside the header. */
+.drawer-driver-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.drawer-hdr-left {
+    min-width: 0;
+}
+
+/* ── SECTION GROUPS above the tabs ─────────────────────────────────────────── */
+.tab-groups {
+    display: flex;
+    gap: 8px;
+    padding: 14px 32px 0;
+    flex-wrap: wrap;
+}
+
+.tab-group {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.tab-group:hover {
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.tab-group.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+
+.tab-group:focus-visible,
+.tab:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
+/* ── DATA-SOURCE STATUS: one pill + menu ───────────────────────────────────── */
+.status-menu-wrap {
+    position: relative;
+}
+
+.status-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    cursor: pointer;
+}
+
+.status-summary-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+}
+
+.status-summary-dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(52, 199, 89, .5); }
+.status-summary-dot.err { background: var(--red); box-shadow: 0 0 8px rgba(255, 59, 48, .5); }
+.status-summary-dot.loading { animation: blink 1.5s ease-in-out infinite; }
+
+.status-menu {
+    position: fixed;
+    z-index: 9500;
+    min-width: 230px;
+    background: var(--drawer-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+}
+
+.status-menu[hidden] { display: none; }
+
+.status-menu-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+}
+
+.status-menu .api-dot { text-transform: none; font-size: 13px; }
+.status-menu .api-dot[data-optional] { opacity: .6; }
+
+/* ── BETWEEN SESSIONS card (Race Weekend → Live Timing) ────────────────────── */
+.offsession-card {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 26px;
+    margin-bottom: 18px;
+}
+
+.offsession-card[hidden] { display: none; }
+
+.offsession-label {
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+
+.offsession-next {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.offsession-countdown {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 30px;
+    font-weight: 600;
+    color: var(--red);
+    margin: 6px 0 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.offsession-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.offsession-row.done { color: var(--muted); text-decoration: line-through; }
+
+.offsession-podium {
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    font-size: 14px;
+}
+
+.offsession-pos { font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--muted); }
+.offsession-name { padding-left: 8px; font-weight: 600; }
+.offsession-time { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); }
+.offsession-muted { color: var(--muted); font-size: 13px; }
+
+.offsession-title-status {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--gold);
+}
+
+@media (max-width: 900px) {
+    .offsession-card { grid-template-columns: 1fr; }
+}
+
+/* ── NUMBERS: readable digits ──────────────────────────────────────────────────
+   Orbitron stays for branding and headings; values use a plain, tabular face
+   so 1/7 and 5/6 are easy to tell apart and columns line up. */
+:root {
+    --num-font: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pos, .d-pts, .stat-val, .bar-val, .detail-val, .proj-pts, .pod-num, .pod-ppts, .prob-val,
+.tc-pts, .met-val, .st-val, .timeline-laps, .practice-pos, .rookie-perf-index, .quali-delta-val,
+.race-counter strong, .race-counter-timer {
+    font-family: var(--num-font) !important;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+
+/* Values drawn in Orbitron by inline styles inside data panels. */
+.panel [style*="Orbitron"], .drawer-body [style*="Orbitron"], .sidebar [style*="Orbitron"] {
+    font-family: var(--num-font) !important;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0 !important;
+}
+
+/* Section titles drawn in Orbitron keep it. */
+.panel .pred-title, .drawer-number {
+    font-family: 'Orbitron', sans-serif !important;
+}
+
+/* Muted labels a touch brighter for contrast on black. */
+:root { --muted: #8a92a6; }
+body.light-mode { --muted: #4f566b; }

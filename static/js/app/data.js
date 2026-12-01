@@ -7,6 +7,8 @@
 const OPENF1 = 'https://api.openf1.org/v1';
 const JOLPICA = 'https://api.jolpi.ca/ergast/f1';
 const BOOT = window.__PY_BOOT__ || {};
+// Season shown (follows the server: switches to the new year in March).
+const CURRENT_SEASON = BOOT.SEASON_YEAR || new Date().getFullYear();
 
 let liveDrivers = [], liveConstructors = [], latestMonteCarloResult = null;
 let liveTimingInterval = null;

@@ -176,7 +176,11 @@ def build_session_bio_updates(session: dict[str, Any]) -> dict[str, Any]:
         logger.warning("build_session_bio_updates: no driver data for session %s from any source — skipping.", sk)
         return {"drivers": {}, "teams": {}}
 
-    positions = safe_http_json(f"{_api_base}/position?session_key={sk}", timeout=10.0, ttl=BIO_TTL) or []
+    # Official classification first (has DNF/DNS/DSQ); the live position feed
+    # is only a fallback and is often incomplete for finished sessions.
+    results = safe_http_json(f"{_api_base}/session_result?session_key={sk}", timeout=10.0, ttl=BIO_TTL) or []
+    official = {r.get("driver_number"): r for r in results if isinstance(r, dict) and r.get("driver_number") is not None}
+    positions = [] if official else (safe_http_json(f"{_api_base}/position?session_key={sk}", timeout=10.0, ttl=BIO_TTL) or [])
     laps = safe_http_json(f"{_api_base}/laps?session_key={sk}", timeout=10.0, ttl=BIO_TTL) or []
 
     sess_type_lower = (session.get("session_type") or session.get("session_name") or "").lower()
@@ -203,10 +207,12 @@ def build_session_bio_updates(session: dict[str, Any]) -> dict[str, Any]:
     sess_lower = sess_name.lower()
 
     for dn, info in driver_map.items():
-        pos_row = latest_pos.get(dn) or {}
+        pos_row = official.get(dn) or latest_pos.get(dn) or {}
         lap_row = best_lap.get(dn) or {}
 
         position = pos_row.get("position")
+        outcome = next((label for flag, label in (("dsq", "was disqualified"), ("dns", "did not start"),
+                                                   ("dnf", "did not finish")) if pos_row.get(flag)), None)
 
         lap_number = lap_row.get("lap_number")
         lap_duration = lap_row.get("lap_duration")
@@ -234,6 +240,9 @@ def build_session_bio_updates(session: dict[str, Any]) -> dict[str, Any]:
                 summary = f"After {meeting} Sprint, {name} was classified {pos_label} in the sprint session."
             else:
                 summary = f"After {meeting} Sprint, {name} appeared in the session feed."
+        elif sess_lower in ("race", "sprint") and outcome:
+            summary = f"After {meeting} {sess_name}, {name} {outcome}."
+            position = None
         elif sess_lower == "race":
             if position is not None:
                 summary = f"After {meeting} Race, {name} finished {pos_label}."

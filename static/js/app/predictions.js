@@ -1093,6 +1093,8 @@ async function fetchLive2026Stats() {
     return null;
 }
 
+let live2026Cache = null;
+
 const DRIVER_ID_MAP = {
     'russell': 'George Russell',
     'antonelli': 'Kimi Antonelli',
@@ -1227,7 +1229,7 @@ function patch2026SeasonRows(statsById) {
         }
         const db = DRIVER_DB[dbKey];
         const seasons = db.seasons || [];
-        const s2026 = seasons.find(s => s.year === 2026);
+        const s2026 = seasons.find(s => s.year === CURRENT_SEASON);
 
         // 1. Calculate and freeze pre-2026 bases using initial BOOTSTRAP values (before they are updated)
         if (db._pre2026wins === undefined) db._pre2026wins = (db.wins || 0) - (s2026 ? s2026.wins || 0 : 0);
@@ -1240,7 +1242,7 @@ function patch2026SeasonRows(statsById) {
 
         // 2. Update the individual 2026 season row
         if (s2026) {
-            if (stats.pos !== undefined) s2026.pos = stats.pos;
+            if (stats.pos) s2026.pos = stats.pos;  // ignore null when standings were unavailable
             if (typeof stats.pts === 'number') s2026.pts = stats.pts;
             if (typeof stats.wins === 'number') s2026.wins = stats.wins;
             if (typeof stats.pod === 'number') s2026.pod = stats.pod;

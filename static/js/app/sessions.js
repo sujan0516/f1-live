@@ -15,11 +15,41 @@ function stopAllLiveProcesses() {
     try { stopStrategyAutoRefresh?.(); } catch (e) { }
     try { stopPracticeAutoRefresh?.(); } catch (e) { }
     try { stopLiveTimingStreams?.(); } catch (e) { }
+    try { clearInterval(_offSessionTimer); } catch (e) { }
+}
+
+// Tabs are grouped into sections; only the active section's tabs are shown.
+function tabGroupOf(tab) {
+    const el = document.querySelector(`.tab[onclick="switchTab('${tab}')"]`);
+    return el ? el.dataset.group : null;
+}
+
+function syncTabGroup(group) {
+    // Only hide tabs when the page actually has section buttons (an older
+    // cached page without them must keep every tab visible).
+    if (!group || !document.querySelector('.tab-group')) return;
+    document.querySelectorAll('.tab-group').forEach(b => {
+        const on = b.dataset.group === group;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tabs .tab').forEach(el => {
+        el.style.display = el.dataset.group === group ? '' : 'none';
+    });
+}
+
+function showTabGroup(group) {
+    // Keep the current tab if it already belongs to this section, else open its first tab.
+    if (tabGroupOf(activeTab) === group) { syncTabGroup(group); return; }
+    const first = document.querySelector(`.tabs .tab[data-group="${group}"]`);
+    const m = first && /switchTab\('([^']+)'\)/.exec(first.getAttribute('onclick') || '');
+    if (m) switchTab(m[1]); else syncTabGroup(group);
 }
 
 function switchTab(tab) {
     activeTab = tab;
     stopAllLiveProcesses();
+    syncTabGroup(tabGroupOf(tab));
 
     const tabs = ['predict', 'live', 'practice', 'quali', 'teams', 'tyres', 'strategy', 'h2h', 'constructors', 'rookies', 'quali-pace', 'pace', 'weather', 'data', 'last-ended'];
     tabs.forEach((t) => {
@@ -30,6 +60,7 @@ function switchTab(tab) {
     });
 
     if (tab === 'live') {
+        renderOffSession();
         loadLiveTiming(true);
         startSpeedStream();
         startLocationStream();
