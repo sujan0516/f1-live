@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: f1-live
+    name: formula-1
     runtime: docker
     dockerfilePath: ./Dockerfile
     branch: main
